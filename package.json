@@ -12,8 +12,11 @@
         "@tailwindcss/vite": "^4.0.0",
         "@vitejs/plugin-vue": "^6.0.0",
         "axios": "^1.11.0",
+        "chart.js": "^4.5.1",
         "concurrently": "^9.0.1",
         "laravel-vite-plugin": "^2.0.0",
+        "primeicons": "^8.0.2",
+        "primevue": "^4.5.5",
         "tailwindcss": "^4.3.3",
         "vite": "^7.0.7",
         "vue": "^3.4.0"
