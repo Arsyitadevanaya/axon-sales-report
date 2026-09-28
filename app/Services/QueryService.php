@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Customer;
+use App\Models\Order;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Tempat semua query agregat dashboard ditaruh — jangan di controller.
+ *
+ * Lihat docs/ARCHITECTURE.md §2 ("Query Service"): per modul punya satu method
+ * yang menerima filter, mengembalikan data siap-render (KPI + list/paginator).
+ */
+class QueryService
+{
+    /**
+     * List customer (pencarian + pagination) beserta KPI ringkas.
+     *
+     * @param  array{search?: string|null, perPage?: int}  $filters
+     * @return array{
+     *     customers: LengthAwarePaginator,
+     *     kpis: array{total_customers: int, total_orders: int, total_revenue: float, avg_order_value: float}
+     * }
+     */
+    public function customers(array $filters = []): array
+    {
+        $search = trim((string) ($filters['search'] ?? ''));
+
+        $customers = Customer::query()
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('customerName', 'like', "%{$search}%")
+                        ->orWhere('contactFirstName', 'like', "%{$search}%")
+                        ->orWhere('contactLastName', 'like', "%{$search}%")
+                        ->orWhere('city', 'like', "%{$search}%")
+                        ->orWhere('country', 'like', "%{$search}%");
+                });
+            })
+            ->select('customers.*')
+            ->selectRaw(
+                '(SELECT COALESCE(SUM(od.quantityOrdered * od.priceEach), 0)
+                  FROM orderdetails od
+                  INNER JOIN orders o ON o.orderNumber = od.orderNumber
+                  WHERE o.customerNumber = customers.customerNumber) AS total_spent'
+            )
+            ->withCount('orders')
+            ->orderBy('customerName')
+            ->paginate((int) ($filters['perPage'] ?? 15))
+            ->withQueryString();
+
+        return [
+            'customers' => $customers,
+            'kpis' => $this->kpis(),
+        ];
+    }
+
+    /**
+     * KPI global dashboard.
+     *
+     * Revenue dihitung dari orderdetails (qty × price), konsisten dengan baseline
+     * dataset setelah dibersihkan — lihat docs/DATA_PIPELINE.md.
+     *
+     * @return array{total_customers: int, total_orders: int, total_revenue: float, avg_order_value: float}
+     */
+    public function kpis(): array
+    {
+        $totalRevenue = (float) DB::table('orderdetails')
+            ->selectRaw('COALESCE(SUM(quantityOrdered * priceEach), 0) AS revenue')
+            ->value('revenue');
+
+        $totalOrders = (int) Order::query()->count();
+
+        return [
+            'total_customers' => (int) Customer::query()->count(),
+            'total_orders' => $totalOrders,
+            'total_revenue' => round($totalRevenue, 2),
+            'avg_order_value' => $totalOrders > 0 ? round($totalRevenue / $totalOrders, 2) : 0.0,
+        ];
+    }
+}
