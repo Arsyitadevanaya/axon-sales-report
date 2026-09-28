@@ -20,7 +20,7 @@
 |----|----------|--------|---|---|------|-------|----------|-------------------|
 | RSK-01 | Schedule | Estimasi linier molor (scope creep, multirole) | 4 | 3 | 12 | High | Mitigate | Milestone fase fleksibel; grooming rutin; priomon phase F1; syncting call singkat per pekan |
 | RSK-02 | Schedule | Ketergantungan FE menunggu endpoint BE | 4 | 3 | 12 | High | Mitigate | Kontrak props Inertia disepakati (GIT_FLOW), FE mock props saat BE belum siap |
-| RSK-03 | Data | Anomali/data kotor di `classicmodels` (spasi country, null) | 4 | 2 | 8 | Medium | Mitigate | Normalisasi saat seeder (PB-03); baseline query (Axon SQL) utk validasi |
+| RSK-03 | Data | Anomali/data kotor di `classicmodels` (spasi tepi 7 kolom/52 baris, charset latin1) | 4 | 2 | 8 | Low | Mitigate | **Selesai** — `DataCleaner` via migration + `data:quality`; angka acuan dari dataset bersih |
 | RSK-04 | Data | Angka dashboard beda dengan ekspektasi manajemen | 3 | 3 | 9 | Medium | Mitigate | Validasi silang vs query baseline; UAT dari fase F1; screenshot referensi |
 | RSK-05 | Security | Threat (login brute, SQL injection, role escalation TM-10) | 3 | 4 | 12 | High | Mitigate | Kontrol SEC-01..34 + threat model aktif; security test manual sebelum launch |
 | RSK-06 | Security | Secret bocor ke repo/commit history | 3 | 4 | 12 | High | Mitigate | `.env` gitignored; rotation policy; CI scan; edukasi tim |

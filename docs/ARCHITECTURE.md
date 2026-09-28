@@ -89,8 +89,15 @@ Topologi prod (sederhana, siap scaling):
 
 ## 5. Konvensi Data & Integrasi
 
-- DB berganti nama tetap `classicmodels` (dari dump asli) — migration membuat tabel dari nol.
-- Normalisasi anomali data saat seeder (mis. spasi ekstra di `country`), tidak mengubah dump asli.
+- Nama database tetap `classicmodels`, terkunci oleh `USE classicmodels` di dalam
+  dump. **Tabel dataset dibuat oleh import dump, bukan oleh migration.**
+  Migration hanya menangani tabel aplikasi (`users`, `cache`, `sessions`, dst) dan
+  menormalkan charset/trim. Alasan & konsekuensinya di
+  `docs/DATA_PIPELINE.md` §4.1.
+- Normalisasi anomali data dilakukan `App\Services\DataCleaner`, dipanggil dari
+  migration maupun `php artisan data:quality --fix` — idempoten dan bukan
+  seeder. Yang dinormalkan: spasi tepi pada 7 kolom (52 baris, terbesar
+  `customers.contactFirstName`). Dump asli tidak pernah diubah.
 - Numerik currency `DECIMAL`; agregat dikonversi `float` hanya di presentation layer.
 - Tidak ada integrasi eksternal (SSO, ERP, payment gateway) di MVP — out of scope PRD.
 

@@ -10,7 +10,9 @@ Menggantikan dashboard PowerBI statis agar tim sales & manajemen bisa mengambil 
 | Backend | Laravel 12 (PHP 8.2+) |
 | Frontend | Vue 3 + Inertia.js |
 | Build | Vite + TailwindCSS |
-| Chart | Belum ditentukan (belum ada library chart terpasang) |
+| Komponen UI | PrimeVue 4.5.5 (mode `unstyled`, distyle dengan Tailwind) |
+| Chart | Chart.js 4.5.1 (via PrimeVue Chart, lazy-loaded) |
+| Ikon | PrimeIcons 8.0.2 |
 | Database | MySQL (`classicmodels`) |
 | Testing | PHPUnit |
 
@@ -96,7 +98,24 @@ Tanpa Makefile, urutan manualnya:
 composer install
 npm install
 php artisan key:generate
-make import
+```
+
+Lalu import dataset secara langsung:
+
+```bash
+mysql -u root classicmodels -e "SET FOREIGN_KEY_CHECKS=0; DROP TABLE IF EXISTS orderdetails; DROP TABLE IF EXISTS payments; DROP TABLE IF EXISTS employees; DROP TABLE IF EXISTS customers; DROP TABLE IF EXISTS offices; DROP TABLE IF EXISTS orders; DROP TABLE IF EXISTS productlines; DROP TABLE IF EXISTS products;"
+mysql -u root --default-character-set=utf8mb4 < source/axon_sales_mysql.sql
+```
+
+Baris `DROP TABLE` itu wajib, bukan opsional. Dump hanya aman diimport ke
+database yang belum punya 8 tabel dataset: di dalam dump, `employees` dibuat
+lebih dulu lalu menunjuk FK ke `offices`. Kalau `offices` sudah ada dari import
+sebelumnya dengan charset `utf8mb4`, FK `latin1` ke `utf8mb4` itu ditolak MySQL
+dengan `ERROR 3780 ... are incompatible`.
+
+Teruskan:
+
+```bash
 php artisan migrate --force
 php artisan db:seed --force
 php artisan data:quality --fix
@@ -135,6 +154,33 @@ composer run dev       # Linux/macOS
 ```bash
 npm run build
 ```
+
+## Komponen UI (PrimeVue)
+
+PrimeVue dipasang dalam mode **`unstyled`**: PrimeVue hanya memberi logika
+(sorting, filter, pagination, keyboard, ARIA) dan **nol CSS**. Tampilan
+sepenuhnya ditulis dengan kelas Tailwind lewat prop `pt` (pass-through).
+
+Konfigurasinya ada di `resources/js/plugins/primevue.js`.
+
+Dua aturan yang wajib diikuti:
+
+1. **Import per-file, jangan daftar global.** Menulis `app.component('DataTable', DataTable)`
+   di `app.js` menarik seluruh komponen ke bundle utama dan membengkakkan setiap
+   halaman — diukur, bundle utama naik dari 330 kB ke 1.078 kB. Import di dalam
+   setiap `.vue` sesuai yang dipakai:
+
+   ```js
+   import DataTable from 'primevue/datatable';
+   import Column from 'primevue/column';
+   ```
+
+2. **Komponen tampil polos sampai `pt` diisi.** Di mode unstyled, `DataTable`
+   atau `Select` akan terlihat seperti HTML mentah. Itu normal, bukan bug —
+   styling ditambahkan per komponen saat halaman dibangun.
+
+Chart.js tidak ikut terpasang di bundle utama; PrimeVue memuatnya lewat dynamic
+import sehingga hanya diunduh saat ada chart yang benar-benar dirender.
 
 ## Perintah Makefile
 

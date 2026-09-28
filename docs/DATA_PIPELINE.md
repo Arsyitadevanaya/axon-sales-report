@@ -61,15 +61,16 @@ tidak pernah menjadi langkah manual**.
 | `app/Enums/Role.php` | Enum `admin` / `analyst` / `viewer` |
 | `database/seeders/RoleSeeder.php` | Tahap ④ |
 | `app/Console/Commands/DataQualityCheck.php` | Tahap ⑤ (`data:quality`) |
-| `setup.ps1` | Otomatisasi seluruh rantai di atas |
+| `Makefile` | Otomatisasi seluruh rantai di atas (`make setup`) |
 
 ---
 
 ## 3. Temuan Anomali pada Data
 
-Ditemukan dengan audit `BINARY` terhadap seluruh 37 kolom teks di 8 tabel
+Ditemukan dengan audit `BINARY` terhadap seluruh 38 kolom teks di 8 tabel
 (metodologi yang sama dengan `DataCleaner::textColumns()`, agar angka di sini
-dapat direproduksi).
+dapat direproduksi). Rincian tipe datanya: 35 `varchar`, 2 `mediumtext`,
+1 `longtext` — tidak ada kolom `char` maupun `text` biasa.
 
 ### 3.1 Yang diperbaiki otomatis
 
@@ -85,10 +86,6 @@ dapat direproduksi).
 
 Total **52 baris di 7 kolom**. Setelah perbaikan: `hex(country)` untuk Norway
 berubah dari `4E6F727761792020` menjadi `4E6F72776179`.
-
-> **Koreksi terhadap dokumen.** `docs/PRD.md` §11 hanya menyebut anomali spasi pada
-> `country`. Kenyataannya 7 kolom terdampak, dan `contactFirstName` adalah yang
-> terbesar — 44 dari 122 customer (36%).
 
 ### 3.2 Encoding
 
@@ -232,18 +229,30 @@ dengan `config/database.php` dan nilai bawaan `.env`. Dipilih
 ## 5. Operasi
 
 ### 5.1 Onboarding developer baru
-```powershell
-.\setup.ps1
+
+Dua langkah ini **manual** dan disengaja: Makefile tidak pernah membuat
+database dan tidak pernah menulis `.env`.
+
+```sql
+CREATE DATABASE classicmodels CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-### 5.2 Memuat ulang dataset dari nol
-```powershell
-.\setup.ps1 -Reset
+Lalu isi `DB_CONNECTION`, `DB_DATABASE=classicmodels`, dan kredensial MySQL di
+`.env`. Setelah itu seluruh rantai berjalan otomatis:
+
+```bash
+make setup
 ```
 
-> ### ⚠️ JANGAN import dump secara manual ke database yang sudah ada
+### 5.2 Memuat ulang 8 tabel dataset dari nol
+
+```bash
+make import
+```
+
+> ### ⚠️ Jangan import dump secara manual tanpa drop tabel dulu
 >
-> Dua baris di dalam dump membuatnya ** destruktif**:
+> Dua baris di dalam dump membuatnya **destruktif**:
 >
 > ```sql
 > DROP TABLE IF EXISTS `customers`;   -- baris 32, dan 7 baris lain
@@ -262,14 +271,25 @@ dengan `config/database.php` dan nilai bawaan `.env`. Dipilih
 >    sebelum error FK, tabel bisa hilang permanen. Hal ini benar-benar terjadi
 >    saat penulisan dokumen ini diuji: `employees` (23 baris) hilang dan
 >    `customers` kembali ke latin1 mentah. Pemulihan hanya mungkin lewat
->    `setup.ps1 -Reset`.
+>    `make import`.
 >
-> Karena itu `setup.ps1` **tidak pernah** meng-import ke database yang sudah ada.
-> Import hanya dijalankan pada database yang baru dibuat, dan `-Reset` menghapus
-> database lebih dulu. Jangan pernah menggabungkan dump dengan `php artisan
-> migrate:fresh` pada database yang sama — keduanya menghapus tabel, dan
-> `migrate:fresh` justru menghapus tabel **setelah** dump selesai, membuang hasil
-> import.
+> Karena itu `make import` **tidak pernah** menjalankan `mysql < dump` apa adanya.
+> Target itu selalu drop 8 tabel dataset lebih dulu, dengan urutan anak dulu
+> (`orderdetails` → `payments` → `employees` → `customers` → `offices` →
+> `orders` → `productlines` → `products`), baru mengimpor.
+>
+> Droppable inilah yang menutup celah `ERROR 3780`: tanpa itu, `offices` yang
+> sudah ada dengan charset `utf8mb4` ditolak FK `latin1` dari `employees` yang
+> baru dibuat oleh dump.
+>
+> Yang **tidak pernah** dilakukan `make import`: menghapus database, dan
+> menyentuh tabel aplikasi (`users`, `cache`, `sessions`, dll). Karena itu
+> `make import` aman dijalankan berulang kali di database yang sudah berisi
+> data aplikasi.
+>
+> Tetap jangan menggabungkan dump dengan `php artisan migrate:fresh` pada
+> database yang sama — `migrate:fresh` menghapus **semua** tabel **setelah**
+> dump selesai, membuang hasil import.
 
 ### 5.3 Verifikasi
 ```powershell
@@ -287,13 +307,14 @@ php artisan data:quality --fix
 ```
 
 ### 5.5 Setelah dump diperbarui
-1. `.\setup.ps1 -Reset`
+1. `make import`
 2. `php artisan data:quality` — harus keluar bersih sebelum melangkah
 3. Catat ulang angka acuan dari database yang **sudah** dibersihkan (§8.2, §8.4)
 4. Jalankan ulang query baseline, bandingkan dengan angka acuan baru
 
 > Angka acuan tidak pernah ditulis manual. Selalu turunkan dari output database
-> setelah langkah 2, agar tidak mengulang kesalahan "24 negara vs 23 negara".
+> setelah langkah 2. Dataset ini berisi **27** negara, dan jumlah itu tetap 27
+> sebelum maupun sesudah pembersihan (§8.4).
 
 ---
 
@@ -320,7 +341,8 @@ Dump tidak memuat tabel `vendors`; hanya ada kolom `products.productVendor`.
 Modul Vendor karena itu hanya bisa menampilkan: jumlah produk per vendor,
 total kuantitas, dan revenue per vendor. **Tidak tersedia** data kontak vendor.
 
-Lihat `docs/PRD.md` §4 — modul Vendor tercantum di scope dan perlu disesuaikan.
+Lihat `docs/PRD.md` §4 — modul Vendor tercantum di scope, dengan batasan bahwa
+analisisnya hanya bisa bersandar pada `products.productVendor`.
 
 ### 6.3 Skema bukan hasil kod
 
@@ -411,21 +433,29 @@ keduanya, angka harus diturunkan dari dataset bersih, bukan dari dokumen.
 
 ### 8.4 Angka acuan hanya sah dari database yang sudah dibersihkan
 
-Penting: `GROUP BY country` menghasilkan **24** negara sebelum TRIM dan **23**
-sesudahnya.
-
-Kalau angka acuan diambil dari database **belum** dibersihkan, lalu query yang
-benar dijalankan di database **sudah** dibersihkan, hasilnya akan berbeda satu
-baris — dan dashboard justru ditandai keliru padahal benar. Karena itu seluruh
-baseline harus dicatat setelah `php artisan data:quality` keluar bersih
+Angka acuan tetap harus dicatat setelah `php artisan data:quality` keluar bersih
 (`Encoding bersih` + `Spasi berlebih di tepi bersih`).
 
-### 8.5 Penyimpangan yang perlu diperbaiki di dokumen
+Tapi perlu diluruskan alasannya, karena dulu dokumen ini memberi contoh yang
+**salah**: `GROUP BY country` disebut menghasilkan 24 negara sebelum TRIM dan 23
+sesudahnya. Angka itu tidak pernah benar.
 
-| Temuan | Dokumen | Perubahan |
-|--------|---------|-----------|
-| Tidak ada tabel `vendors` | `PRD.md` §4 | Turunkan modul Vendor ke `products.productVendor` |
-| Anomali di 7 kolom, bukan hanya `country` | `PRD.md` §11 | Sebutkan `contactFirstName` (terbesar) |
-| Tabel dibuat import dump | `ARCHITECTURE.md` §5 "migration membuat tabel dari nol" | Sinkronkan dengan implementasi |
-| `Axon SQL (1).sql` adalah file latihan, bukan spesifikasi | `PRD.md` §11 menjadikannya acuan | Tandai sebagai bahan soal; angka acuan berasal dari dataset bersih |
-| Nama file `Axon SQL (1).sql` | `PRD.md` §11 menulis `Axon SQL.sql` | Rename bila sudah bukan file latihan |
+Yang sebenarnya, terukur langsung ke dump mentah dan ke database bersih:
+
+| Keadaan | `COUNT(DISTINCT country)` |
+|---------|--------------------------|
+| Dump mentah, `latin1_swedish_ci` | **27** |
+| Setelah `make import` + `data:quality --fix` | **27** |
+
+TRIM **tidak mengubah** jumlah negara. Alasannya ada di §4.2: `latin1_swedish_ci`
+dan `utf8mb4_unicode_ci` sama-sama bertipe `PAD SPACE`, jadi `'Norway  '` dan
+`'Norway'` tetap terhitung satu grup untuk `GROUP BY` maupun `COUNT(DISTINCT)`.
+
+Yang sebenarnya dilindungi TRIM adalah risiko **ke depan**: bila suatu saat
+collation diganti ke tipe `NO PAD`, kedua nilai itu akan terpecah menjadi dua
+negara di chart. Setelah dibersihkan, keduanya sudah identik — terverifikasi
+ bahwa `utf8mb4_unicode_ci` dan `utf8mb4_0900_as_cs` sama-sama menghasilkan 27.
+
+Angka "24" dan "23" kemungkinan besar hasil salah baca nomor soal `-- 23.` dan
+`-- 24.` pada `Axon SQL (1).sql`. File itu tidak memuat query penghitung
+negara sama sekali.

@@ -224,29 +224,25 @@ dashboard dibangun. Keduanya sudah diimplementasikan sebagai migration, jadi
 
 | Migration | Operasi |
 |-----------|---------|
-| `2026_09_28_000001_trim_classicmodels_text_columns` | `TRIM()` pada seluruh kolom char/varchar/text |
+| `2026_09_28_000001_trim_classicmodels_text_columns` | `TRIM()` pada seluruh kolom `char`/`varchar`/`tinytext`/`text`/`mediumtext`/`longtext` |
 | `2026_09_28_000002_convert_classicmodels_to_utf8mb4` | `ALTER TABLE … CONVERT TO CHARACTER SET utf8mb4` |
 
 > Angka baseline diambil dari database **setelah** kedua migration ini selesai.
-> Jangan pernah mencatat angka dari database yang masih mentah — hasilnya
-> berbeda (contoh: 24 negara vs 23). `docs/DATA_PIPELINE.md` §8.2.
+> `Axon SQL (1).sql` bukan sumber angka — ia file latihan, bukan spesifikasi.
+> `docs/DATA_PIPELINE.md` §8.2–§8.3.
 
 #### Temuan anomali yang sudah terverifikasi
 
 | Temuan | Jumlah | Perbaikan |
 |--------|--------|-----------|
 | Spasi berlebih di tepi, 7 kolom (terbesar `customers.contactFirstName`) | 52 baris | Diperbaiki TRIM |
-| Tabel 8 tabel ber-charset `latin1_swedish_ci` padahal file UTF-8 | 8 tabel | Diperbaiki konversi |
+| 8 tabel ber-charset `latin1_swedish_ci` padahal file UTF-8 | 8 tabel | Diperbaiki konversi |
 | Spasi ganda **di tengah** nilai | 10 baris / 3 kolom | **Tidak** diperbaiki — `TRIM()` tidak menyentuh spasi internal |
+| Nilai `NULL` (`state`, `shippedDate`, `reportsTo`, dst) | — | Sengaja, **jangan** diubah |
 
 > **Angka baseline tidak boleh diambil dari dokumen.** `Axon SQL (1).sql` adalah
 > file latihan, bukan spesifikasi. Semua angka acuan harus diturunkan dari
-> database **setelah** `data:quality` keluar bersih. Lihat `docs/DATA_PIPELINE.md` §8.2.
-| Nilai `NULL` (`state`, `shippedDate`, `reportsTo`, dst) | — | Sengaja, **jangan** diubah |
-
-> `docs/PRD.md` §11 hanya menyebut anomali `country`. Kenyataannya 7 kolom
-> terdampak, dan `contactFirstName` adalah yang terbesar (44 dari 122 customer).
-> PRD perlu diperbarui. Rincian lengkap di `docs/DATA_PIPELINE.md`.
+> database **setelah** `data:quality` keluar bersih. Lihat `docs/DATA_PIPELINE.md` §8.2–§8.3.
 
 #### Dua jebakan teknis yang sudah ditangani
 
@@ -364,9 +360,14 @@ composer require maatwebsite/excel openspout/openspout
 
 ### 5.2 Frontend (npm)
 ```powershell
-npm install apexcharts vue3-apexcharts
+npm install -D primevue@4.5.5 chart.js primeicons
 ```
-Chart: `apexcharts` (Line/Bar/Pie) sesuai ARCHITECTURE §2.
+Chart: `chart.js` (Line/Bar/Pie) via PrimeVue `Chart`, sesuai ARCHITECTURE §2.
+
+> PrimeVue dipasang dalam mode `unstyled` (lihat `resources/js/plugins/primevue.js`):
+> PrimeVue hanya menyediakan logika komponen tanpa CSS, tampilan ditulis dengan
+> kelas Tailwind lewat prop `pt`. Komponen **tidak** didaftarkan global di
+> `app.js`; setiap `.vue` mengimpornya sendiri agar bundle tetap kecil.
 
 ### 5.3 Export PDF (opsional, sesuai PRD §4)
 ```powershell
@@ -512,27 +513,12 @@ Setup di atas hanya membuat lingkungan siap. Berikut pekerjaan berikutnya:
 | Middleware RBAC | `app/Http/Middleware/*` | ❌ | SEC-07, SEC-08, SEC-09 |
 | Rate-limit login | custom `RateLimiter` | ❌ | SEC-02 |
 | Audit log | tabel + listener | ❌ | SEC-21 |
-| Auth (Breeze + Inertia) | route & halaman auth | ❌ | SEC-01..05 |
+| Auth (Breeze + Inertia) | route & halaman auth | ✅ | SEC-01..05 |
 | Halaman Vue analitik | `resources/js/Pages/*` | ❌ | PB-17..26 |
-| Komponen UI | KPI card, DataTable, chart | ❌ | PB-12..15, PB-27..29 |
+| Komponen UI | PrimeVue 4.5.5 terpasang (unstyled); KPI card & DataTable belum | ❌ | PB-12..15, PB-27..29 |
 | Baseline query bersih | validasi angka | ❌ | RSK-04, `DATA_PIPELINE.md` §8.2 |
 | CI/CD | `.github/workflows/*` | ❌ | SEC-15, SEC-16, SEC-28 |
 | Docker | `Dockerfile`, `docker-compose.yml` | ❌ | SEC-27, SEC-28 |
 | Test suite | Feature/E2E | ❌ | PRD §6 (coverage ≥ 70%) |
 | Header keamanan | CSP, HSTS, X-Frame-Options | ❌ | SEC-18 |
 | `docs/TEST_PLAN.md` | dokumen uji | ❌ | PRD §10 |
-
-## 11. Penyimpangan dari dokumen (perlu dikoreksi di docs)
-
-Temuan selama setup yang **belum tercermin** di dokumen:
-
-| Temuan | Dokumen | Seharusnya |
-|--------|---------|------------|
-| Tidak ada tabel `vendors` | `PRD.md` §4 memasukkan modul Vendor | Turunkan ke `products.productVendor` |
-| Anomali spasi di 7 kolom, bukan hanya `country` | `PRD.md` §11 hanya menyebut `country` | Sebutkan `contactFirstName` (terbesar, 44 baris) |
-| Tabel dibuat oleh import dump, bukan migration | `ARCHITECTURE.md` §5 "migration membuat tabel dari nol" | Sinkronkan dengan implementasi |
-| `Axon SQL (1).sql` bukan spesifikasi, melainkan file latihan | `PRD.md` §11 menjadikannya acuan | Tandai sebagai bahan soal; **angka acuan berasal dari dataset yang sudah dibersihkan** (`DATA_PIPELINE.md` §8.2) |
-| Dua query baseline tidak bisa dijalankan via PDO (`delimiter`) | belum dicatat | Hindari di query terotomasi |
-| Modul Order Fulfillment & Inventory/Unsold tidak punya baseline | `PRD.md` §4 | Turunkan angka dari dataset bersih |
-| Dump destruktif: `USE classicmodels` + `DROP TABLE` | belum dicatat | Wajib lewat `setup.ps1`; jangan import manual (`DATA_PIPELINE.md` §5.2) |
-| Spasi ganda internal: 10 baris / 3 kolom | belum dicocat | Sudah didokumentasikan, tidak diperbaiki otomatis (`DATA_PIPELINE.md` §6.1) |

@@ -41,6 +41,11 @@ keputusan berbasis data.
 - Halaman Overview: KPI total revenue, total orders, total customer, avg order value + tren
 - Modul analitik: Product, Product Line, Customer, Order Trends, Payment, Sales Rep, Vendor,
   Order Fulfillment, Inventory/Unsold
+  - **Batasan Vendor**: dump tidak punya tabel `vendors`. Modul ini hanya bisa
+   kersorten dari `products.productVendor` (jumlah produk, kuantitas, revenue).
+    Data kontak vendor tidak tersedia. Lihat `docs/DATA_PIPELINE.md` §6.2.
+  - **Order Fulfillment & Inventory/Unsold** tidak punya baseline di file soal,
+    jadi angka keduanya wajib diturunkan dari dataset bersih.
 - Filter global (tanggal, negara, product line, vendor) & drill-down
 - Export CSV/Excel (PDF + optional)
 - Responsif (desktop & mobile)
@@ -94,7 +99,8 @@ Backlog lengkap (dengan acceptance criteria per item) dikelola di GitHub Issues 
 | Backend | Laravel 12 (PHP) |
 | Frontend | Vue 3 + Inertia.js |
 | Build | Vite + TailwindCSS |
-| Chart | ApexCharts / ECharts |
+| Komponen UI | PrimeVue 4.5.5 (mode `unstyled` + Tailwind) |
+| Chart | Chart.js 4.5.1 (via PrimeVue Chart) |
 | Database | MySQL (`classicmodels` — 8 tabel) |
 | Infra | Docker, CI/CD, staging + production |
 | Testing | PHPUnit / Playwright/Cypress / Manual Test |
@@ -121,7 +127,15 @@ Backlog lengkap (dengan acceptance criteria per item) dikelola di GitHub Issues 
 
 ## 11. Asumsi & Risiko Tingkat Tinggi
 
-- **Data**: dump `classicmodels` ber-`latin1`, ada anomali (mis. spasi ekstra di kolom country, `Norway  `) → perlu normalisasi saat seeder.
-- **Keakuratan**: tiap angka modul divalidasi terhadap query baseline di `Axon SQL.sql`.
+- **Data**: dump `classicmodels` ber-`latin1` (nilai byte-nya utuh, yang rusak
+  penampilannya). Anomali nyata: spasi berlebih di tepi **7 kolom** — 52 baris,
+  terbesar `customers.contactFirstName` (44 dari 122 customer). Semuanya sudah
+  dinormalkan oleh `App\Services\DataCleaner` lewat migration, bukan seeder.
+  Rincian di `docs/DATA_PIPELINE.md` §3.1.
+- **Keakuratan**: tiap angka modul divalidasi terhadap query baseline yang
+  diturunkan dari **dataset `classicmodels` setelah dibersihkan**.
+  `Axon SQL (1).sql` **bukan** acuan — file itu latihan berisi soal
+  ("Write a query to find…") yang sebagian salah dan sebagian tidak bisa
+  dijalankan via PDO. Alasannya di `docs/DATA_PIPELINE.md` §8.2–§8.3.
 - **Auth adalah fitur baru** (tidak ada di data/file axon asli).
 - **Risiko**: keterlambatan sprint, ketidaktersediaan environment, perubahan scope → detail di `docs/RISK.md`.
