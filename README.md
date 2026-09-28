@@ -10,13 +10,14 @@ Menggantikan dashboard PowerBI statis agar tim sales & manajemen bisa mengambil 
 | Backend | Laravel 12 (PHP 8.2+) |
 | Frontend | Vue 3 + Inertia.js |
 | Build | Vite + TailwindCSS |
-| Chart | ApexCharts / ECharts |
+| Chart | Belum ditentukan (belum ada library chart terpasang) |
 | Database | MySQL (`classicmodels`) |
 | Testing | PHPUnit |
 
 ## Struktur
 
 ```
+.
 ├── app/            # Kode aplikasi (controllers, models, services)
 ├── config/         # Konfigurasi Laravel
 ├── database/       # Migrations, factories, seeders
@@ -24,36 +25,47 @@ Menggantikan dashboard PowerBI statis agar tim sales & manajemen bisa mengambil 
 ├── public/         # Entry point (index.php, aset build)
 ├── resources/      # Frontend: Vue/JS/CSS, views
 ├── routes/         # Definisi rute
-└── tests/          # Unit & feature test
+├── source/         # Dump SQL dataset classicmodels
+├── tests/          # Unit & feature test
+└── Makefile        # Perintah pengembangan
 ```
 
 ## Prasyarat
 
-- PHP 8.2+
+- PHP 8.2+ (ekstensi `pdo_mysql`)
 - Composer
-- Node.js + npm
-- MySQL (untuk data `classicmodels`; default `.env.example` memakai sqlite)
+- Node.js 18+ + npm
+- MySQL 8 — server menyala, dan client `mysql` tersedia di PATH
+- GNU Make — untuk memakai perintah `make` di bawah
+
+> **Penting:** `.env.example` bawaan memakai `DB_CONNECTION=sqlite`.
+> Untuk proyek ini **wajib** diubah ke `mysql`, karena dataset `classicmodels`
+> berada di MySQL. Kalau tidak diubah, `migrate` akan membuat database SQLite
+> terpisah dan seluruh halaman dashboard akan kosong **tanpa error yang jelas**.
 
 ## Cara Menjalankan
 
-### 1. Install dependensi
+Dua langkah pertama dilakukan manual, sisanya otomatis lewat `Makefile`.
 
-```bash
-composer install
-npm install
+### 1. Buat database (manual)
+
+```sql
+CREATE DATABASE classicmodels CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-### 2. Konfigurasi environment
+### 2. Konfigurasi `.env` (manual)
 
 ```bash
 copy .env.example .env        # Windows
 # cp .env.example .env        # Linux/macOS
-php artisan key:generate
 ```
 
-Ubah `config database` di `.env` sesuai environment (contoh MySQL):
+Ubah di `.env`:
 
 ```dotenv
+APP_NAME="Axon Sales Dashboard"
+APP_URL=http://localhost:8000
+
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
@@ -62,25 +74,61 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-### 3. Siapkan database
+`DB_USERNAME` / `DB_PASSWORD` sesuaikan dengan MySQL lokal Anda.
+`APP_KEY` dibuat otomatis oleh `make install`.
+
+### 3. Setup otomatis
 
 ```bash
-php artisan migrate --seed    # membuat tabel + data awal (seeder)
+make setup
 ```
+
+Urutan yang dijalankan: `composer install` → `npm install` → import dataset
+(3.864 baris) → `php artisan migrate` → `php artisan db:seed` →
+`data:quality --fix` → `data:quality`.
+
+Aman dijalankan berulang kali. `make import` mengosongkan 8 tabel dataset
+sebelum mengimpor ulang; tabel aplikasi seperti `users` tidak disentuh.
+
+Tanpa Makefile, urutan manualnya:
+
+```bash
+composer install
+npm install
+php artisan key:generate
+make import
+php artisan migrate --force
+php artisan db:seed --force
+php artisan data:quality --fix
+```
+
+> **Dataset wajib diimpor.** `php artisan migrate` hanya membuat tabel
+> aplikasi (`users`, `cache`, `sessions`, dll) — **bukan** tabel `customers`,
+> `orders`, `payments`, dan 5 tabel bisnis lainnya. Tanpa import, login berhasil
+> tetapi semua angka dan chart kosong.
 
 ### 4. Jalankan aplikasi (development)
 
 ```bash
-composer run dev
+make dev
 ```
 
-Perintah ini menjalankan server, queue, log (Pail), dan Vite secara paralel.
-Sekaligus bisa dijalankan manual:
+Buka <http://localhost:8000>. Tekan `Ctrl+C` untuk menghentikan server, queue,
+dan Vite sekaligus.
+
+Tanpa Makefile:
 
 ```bash
-php artisan serve   # server → http://localhost:8000
-npm run dev         # Vite dev server (hot reload)
+composer run dev:win   # Windows
+composer run dev       # Linux/macOS
 ```
+
+> **Windows tidak bisa memakai `composer run dev`.** Perintah itu menjalankan
+> `php artisan pail`, yang membutuhkan ekstensi `pcntl` yang tidak tersedia di
+> Windows, sehingga gagal dengan:
+> `RuntimeException: The [pcntl] extension is required to run Pail.`
+> Di Windows gunakan `composer run dev:win`, yang menjalankan server, queue, dan
+> Vite tanpa Pail.
 
 ### 5. Build aset produksi
 
@@ -88,17 +136,43 @@ npm run dev         # Vite dev server (hot reload)
 npm run build
 ```
 
-### Alternatif satu perintah
+## Perintah Makefile
 
-```bash
-composer run setup   # install, copy .env, key:generate, migrate, npm install & build
-```
+Jalankan `make help` untuk daftar lengkap.
+
+| Perintah | Fungsi |
+|----------|--------|
+| `make setup` | install + import dataset + migrate + seed + cek data |
+| `make dev` | jalankan server + queue + vite |
+| `make check` | pastikan `.env` sudah benar (wajib MySQL) |
+| `make install` | `composer install` + `npm install` + `key:generate` |
+| `make import` | import dataset saja, aman diulang |
+| `make verify` | pastikan dataset berisi 3.864 baris |
+| `make migrate` | `php artisan migrate --force` |
+| `make seed` | `php artisan db:seed --force` |
+| `make fix` | TRIM + konversi charset ke utf8mb4 |
+| `make quality` | cek kualitas data |
+| `make test` | jalankan test |
+| `make clean` | bersihkan cache + build artifact |
 
 ## Menjalankan Test
 
 ```bash
-composer run test        # atau: php artisan test
+make test                  # atau: php artisan test
+composer run test
 ```
+
+## Catatan tentang dataset
+
+- Sumber data: `source/axon_sales_mysql.sql`.
+- **Jangan mengimpor dump manual ke database yang sudah berisi data.** Isi dump
+  memuat `DROP TABLE IF EXISTS` untuk 8 tabel dataset, dan `USE classicmodels`
+  yang mengabaikan database tujuan.
+- Dump masuk dengan charset `latin1`. Konversi ke `utf8mb4` dilakukan oleh
+  migration `..._convert_classicmodels_to_utf8mb4`, atau oleh `make fix`.
+- Angka acuan untuk seluruh dokumentasi diambil dari dataset **setelah**
+  dibersihkan, bukan dari `Axon SQL (1).sql` (file latihan).
+  Rinciannya ada di [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md).
 
 ## Melihat Dokumen
 
