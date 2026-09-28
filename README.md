@@ -74,6 +74,7 @@ DB_PORT=3306
 DB_DATABASE=classicmodels
 DB_USERNAME=root
 DB_PASSWORD=
+APP_KEY=
 ```
 
 `DB_USERNAME` / `DB_PASSWORD` sesuaikan dengan MySQL lokal Anda.
