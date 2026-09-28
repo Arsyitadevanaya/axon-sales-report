@@ -38,6 +38,10 @@ class DataCleaner
      */
     public function sourceTables(): array
     {
+        if (! $this->isMysql()) {
+            return [];
+        }
+
         $rows = DB::select(
             'SELECT TABLE_NAME AS name FROM information_schema.TABLES
              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = ?',
@@ -52,10 +56,27 @@ class DataCleaner
     }
 
     /**
+     * Pembersihan hanya relevan untuk dataset classicmodels, yang hanya ada di
+     * MySQL. Pada SQLite (dipakai phpunit.xml) tabel-tabel itu tidak pernah ada,
+     * jadi kedua query information_schema tidak dapat dijalankan.
+     *
+     * Karena itu migrasi ini harus menjadi no-op di SQLite — bukan error.
+     * Tanpa guard ini, setiap test yang memakai RefreshDatabase gagal.
+     */
+    private function isMysql(): bool
+    {
+        return DB::connection()->getDriverName() === 'mysql';
+    }
+
+    /**
      * @return list<array{table: string, column: string}>
      */
     public function textColumns(?string $table = null, bool $includeAppTables = false): array
     {
+        if (! $this->isMysql()) {
+            return [];
+        }
+
         $placeholders = implode(',', array_fill(0, count(self::TEXT_TYPES), '?'));
 
         $sql = 'SELECT TABLE_NAME AS tbl, COLUMN_NAME AS col FROM information_schema.COLUMNS
@@ -110,6 +131,10 @@ class DataCleaner
      */
     public function convertToUtf8mb4(?string $table = null): array
     {
+        if (! $this->isMysql()) {
+            return [];
+        }
+
         $tables = $table !== null ? [$table] : $this->sourceTables();
         $results = [];
 
@@ -165,6 +190,10 @@ class DataCleaner
      */
     public function findNonUtf8Tables(): array
     {
+        if (! $this->isMysql()) {
+            return [];
+        }
+
         $rows = DB::select(
             'SELECT TABLE_NAME AS name, TABLE_COLLATION AS collation
              FROM information_schema.TABLES
