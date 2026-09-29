@@ -72,6 +72,11 @@ COPY docker/php/php.ini /usr/local/etc/php/conf.d/zz-app.ini
 COPY docker/php/zz-fpm.conf /usr/local/etc/php-fpm.d/zz-app.conf
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint
 
+# File .sh di repo tidak menyimpan bit eksekusi (git mode 100644), jadi
+# pastikan executable di image. Tanpa ini container gagal start dengan
+# `exec: /usr/local/bin/entrypoint: permission denied`.
+RUN chmod +x /usr/local/bin/entrypoint
+
 WORKDIR /var/www/html
 
 ENTRYPOINT ["/usr/local/bin/entrypoint"]
