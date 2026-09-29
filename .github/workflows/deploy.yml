@@ -1,29 +1,62 @@
-name: Deploy to Azure VPS
+name: Deploy to VPS
 
+# Deploy dijalankan di VPS, bukan di GitHub runner. File ini hanya:
+#   1. sinkronkan kode di ~/axon-sales (git fetch + reset)
+#   2. panggil `make deploy`
+# Urutan deploy sebenarnya ada di Makefile, jadi bisa diuji manual di VPS
+# dengan `make deploy` sebelum push.
+#
+# `git reset --hard` sengaja TIDAK dipindah ke Makefile: kalau ikut
+# terpanggil oleh `make deploy` di laptop, semua kerjaan yang belum di-commit
+# akan hilang.
 on:
   push:
-    branches:
-      - development # atau branch staging/dev Anda
+    branches: [development]
+  workflow_dispatch:
+
+# Dua push beruntun tidak boleh deploy bersamaan.
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
+      # Tidak perlu actions/checkout: seluruh proses terjadi di VPS, dan
+      # script ini memakai repo yang sudah ada di ~/axon-sales.
       - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
+          # Berhenti di perintah pertama yang gagal, jangan jalan setengah.
+          script_stop: true
           script: |
-            cd ~/axon-sales # folder project di VPS
-            git pull origin development
-            docker compose -f compose.prod.yml up -d --build
-            docker compose -f compose.prod.yml exec -T app php artisan migrate --force
-            docker compose -f compose.prod.yml exec -T app php artisan config:cache
-            docker compose -f compose.prod.yml exec -T app php artisan route:cache
-            docker compose -f compose.prod.yml exec -T app php artisan view:cache
+            set -euo pipefail
+
+            cd ~/axon-sales || {
+              echo "[FAIL] folder ~/axon-sales belum ada, clone dulu:"
+              echo "       git clone <repo> ~/axon-sales"
+              exit 1
+            }
+
+            command -v make >/dev/null 2>&1 || {
+              echo "[FAIL] make belum terpasang di VPS"
+              echo "       sudo apt-get install -y make"
+              exit 1
+            }
+            docker compose version >/dev/null 2>&1 || {
+              echo "[FAIL] docker compose v2 tidak tersedia di VPS"
+              echo "       cek: docker compose version / install plugin compose"
+              exit 1
+            }
+
+            # --hard: folder ini milik deploy; edit manual apa pun akan hilang,
+            # itu memang dikehendaki.
+            git fetch origin development
+            git reset --hard origin/development
+
+            make deploy
