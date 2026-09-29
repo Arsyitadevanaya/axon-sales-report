@@ -194,8 +194,9 @@ services:
       - sh
       - -c
       - >
-        if [ ! -x node_modules/.bin/vite ]; then npm install; fi;
-        npm run dev -- --host 0.0.0.0
+          if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ];
+          then npm install; fi;
+          npm run dev -- --host 0.0.0.0
 
 volumes:
   mysql-data:
