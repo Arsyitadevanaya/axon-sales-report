@@ -48,7 +48,17 @@ DBUSER ?= root
 DUMP   := source/axon_sales_mysql.sql
 ROWS   := 3864
 
+# File env untuk semua perintah compose produksi.
+#
+# Karena file ini dipakai untuk dua keperluan sekaligus, tidak perlu .env
+# terpisah di VPS:
+#   1. --env-file  -> sumber interpolasi ${APP_DB_*}, ${MYSQL_ROOT_PASSWORD}
+#   2. env_file    -> dibaca container lewat docker-compose.prod.yml
+ENVFILE := .env.production
+PROD    := docker compose -f docker-compose.prod.yml --env-file $(ENVFILE)
+
 .PHONY: help check install import verify setup migrate seed fix quality dev test clean
+.PHONY: check-prod deploy health logs-prod ps-prod down-prod
 
 # -----------------------------------------------------------------------------
 help:
@@ -78,6 +88,15 @@ help:
 	@echo "    make quality     php artisan data:quality"
 	@echo "    make test        php artisan test"
 	@echo "    make clean       bersihkan cache + build"
+	@echo ""
+	@echo "  Docker produksi (dipakai deploy.yml di VPS):"
+	@echo ""
+	@echo "    make check-prod  pastikan $(ENVFILE) lengkap"
+	@echo "    make deploy      build + migrate + health check + prune"
+	@echo "    make health      cek route /up saja"
+	@echo "    make logs-prod   log container produksi"
+	@echo "    make ps-prod     status container produksi"
+	@echo "    make down-prod   stop produksi (database tetap aman)"
 	@echo ""
 	@echo "  Login development:"
 	@echo "    admin@axon.test / analyst@axon.test / viewer@axon.test"
@@ -183,3 +202,102 @@ clean:
 	php artisan optimize:clear
 	rm -rf public/build node_modules/.vite
 	@echo "[OK] Cache dan build artifact dibersihkan."
+
+# =============================================================================
+#  Docker produksi
+#
+#  Perintah ini yang dipanggil .github/workflows/deploy.yml lewat `make deploy`.
+#  Jadi urutan deploy ada di satu tempat: kalau perlu diubah, cukup ubah
+#  target deploy di bawah, bukan di dalam YAML.
+#
+#  Yang TIDAK ada di sini: git pull. Sinkronisasi kode tetap di deploy.yml,
+#  karena `git reset --hard` berbahaya kalau ikut terpakai di laptop.
+#
+#  Target di bawah butuh `docker compose` v2. Semua perintah memakai
+#  --env-file $(ENVFILE) supaya nilai APP_DB_* & MYSQL_ROOT_PASSWORD dibaca dari
+#  file yang sama dengan yang dibaca container.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+#  check-prod
+#  Fail cepat sebelum build 3-5 menit, dengan pesan yang menyebut file & key.
+#  APP_KEY wajib: tanpa itu session dan cookie tidak bisa diverifikasi.
+#  APP_DB_PASSWORD wajib: compose menolak start mysql tanpa password user app.
+# -----------------------------------------------------------------------------
+check-prod:
+	@test -f '$(ENVFILE)' || { \
+		echo "[FAIL] $(ENVFILE) tidak ditemukan."; \
+		echo "       Buat dari template, lalu isi nilainya:"; \
+		echo "         cp .env.production.example $(ENVFILE)"; \
+		exit 1; \
+	}
+	@for key in APP_KEY APP_DB_PASSWORD MYSQL_ROOT_PASSWORD; do \
+		val=$$(grep -E "^$$key=" '$(ENVFILE)' | head -n 1 | cut -d= -f2- | tr -d '"'); \
+		if [ -z "$$val" ]; then \
+			echo "[FAIL] $$key kosong di $(ENVFILE)"; \
+			exit 1; \
+		fi; \
+	done
+	@echo "[OK] $(ENVFILE) lengkap"
+
+# -----------------------------------------------------------------------------
+#  deploy — dipanggil deploy.yml
+#
+#  Yang terjadi:
+#    1. check-prod: fail cepat kalau env belum lengkap
+#    2. build image (--build) lalu up. Service `migrate` jalan sekali dan
+#       compose menunggu sampai selesai sebelum service php & queue start,
+#       jadi tidak perlu memanggil `artisan migrate` manual.
+#    3. health: route /up harus jawab. Dicek dari dalam compose network supaya
+#       tidak bergantung pada port host.
+#    4. image lama di-prune supaya disk VPS tidak menumpuk tiap deploy.
+#
+#  Kalau health gagal, log 100 baris terakhir ikut dicetak supaya jelas apa
+#  yang salah tanpa perlu SSH manual.
+# -----------------------------------------------------------------------------
+deploy: check-prod
+	@echo "[==> ] Build + start container produksi"
+	@$(PROD) up -d --build --remove-orphans
+	@$(MAKE) --no-print-directory health
+	@echo "[==> ] Membersihkan image lama"
+	@docker image prune -f
+	@echo ""
+	@echo "[OK] Deploy selesai. Cek: make ps-prod / make logs-prod"
+
+# -----------------------------------------------------------------------------
+#  health — retry 30x dengan jeda 2 detik (maks 60 detik).
+#  Container yang baru start butuh waktu boot PHP-FPM + cache konfigurasi.
+#  route /up ada di bootstrap/app.php (health: '/up'), jadi tidak butuh auth.
+# -----------------------------------------------------------------------------
+health:
+	@i=1; \
+	while [ $$i -le 30 ]; do \
+		if $(PROD) exec -T web wget -q -O /dev/null http://127.0.0.1/up; then \
+			echo "[OK] Aplikasi sehat setelah percobaan ke-$$i"; \
+			exit 0; \
+		fi; \
+		if [ $$i -eq 30 ]; then \
+			echo "[FAIL] /up tidak merespons dalam 30 percobaan"; \
+			echo "--- ps ---"; \
+			$(PROD) ps; \
+			echo "--- logs (100 baris terakhir) ---"; \
+			$(PROD) logs --tail=100; \
+			exit 1; \
+		fi; \
+		i=$$((i+1)); \
+		sleep 2; \
+	done
+
+# -----------------------------------------------------------------------------
+#  Helper operasional. Tidak dipanggil deploy.yml, tapi dipakai saat debug.
+#  down-prod TIDAK memakai -v: volume mysql-data harus aman, mengosongkan
+#  database produksi bukan hal yang boleh terjadi karena salah perintah.
+# -----------------------------------------------------------------------------
+logs-prod:
+	$(PROD) logs -f --tail=100
+
+ps-prod:
+	$(PROD) ps
+
+down-prod:
+	$(PROD) down
