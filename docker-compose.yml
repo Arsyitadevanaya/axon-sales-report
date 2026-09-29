@@ -187,15 +187,14 @@ services:
       - "${VITE_PORT_HOST:-5173}:5173"
     environment:
       VITE_DEV_HOST: ${VITE_DEV_HOST:-localhost}
-    # Volume node_modules masih kosong saat container pertama kali start,
-    # jadi install dependensi dulu. Berhenti berikutnya cukup cek lockfile
-    # lebih baru dari cache npm.
+    # Volume node_modules bisa terisi sebagian dari deploy yang gagal lalu
+    # terlewat ketahuan, jadi bukan cek folder tapi cek biner vite-nya.
+    # npm install idempotent: tidak merusak isi volume yang sudah lengkap.
     command:
       - sh
       - -c
       - >
-        if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ];
-        then npm install; fi;
+        if [ ! -x node_modules/.bin/vite ]; then npm install; fi;
         npm run dev -- --host 0.0.0.0
 
 volumes:
