@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
+import fs from 'fs';
 
 export default defineConfig({
     plugins: [
@@ -25,7 +26,11 @@ export default defineConfig({
         },
     },
     server: {
-        ...(process.env.VITE_DEV_HOST ? { hmr: { host: process.env.VITE_DEV_HOST } } : {}),
+        https: {
+            key: fs.readFileSync('/var/www/html/docker/certs/privkey.pem'),
+            cert: fs.readFileSync('/var/www/html/docker/certs/fullchain.pem'),
+        },
+        ...(process.env.VITE_DEV_HOST ? { hmr: { host: process.env.VITE_DEV_HOST, protocol: 'https' } } : {}),
         watch: {
             ignored: ['**/storage/framework/views/**'],
         },

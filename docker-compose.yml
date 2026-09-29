@@ -181,6 +181,7 @@ services:
     restart: unless-stopped
     working_dir: /var/www/html
     volumes:
+      - ./docker/certs:/var/www/html/docker/certs:ro
       - .:/var/www/html:cached
       - node_modules:/var/www/html/node_modules
     ports:
