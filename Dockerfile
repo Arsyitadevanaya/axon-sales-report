@@ -53,7 +53,11 @@ FROM php:${PHP_VERSION}-fpm-alpine AS php-base
 # intl  -> format angka/tanggal (kalender & filter dashboard)
 # zip   -> composer, ekspor arsip
 # pcntl -> queue worker & pail (tidak ada di Windows, makanya tidak dipakai di host)
-RUN apk add --no-cache --virtual .build-deps \
+# Runtime lib (icu-libs, libzip, oniguruma) dipasang eksplisit BUKAN di dalam
+# .build-deps: `apk del .build-deps` di bawah hanya menghapus paket -dev,
+# kalau tidak libicuio.so/libzip.so ikut terhapus dan php gagal me-load intl/zip.
+RUN apk add --no-cache icu-libs libzip oniguruma \
+    && apk add --no-cache --virtual .build-deps \
         icu-dev \
         libzip-dev \
         oniguruma-dev \
