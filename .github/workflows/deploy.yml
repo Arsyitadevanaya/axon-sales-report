@@ -32,8 +32,6 @@ jobs:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
-          # Berhenti di perintah pertama yang gagal, jangan jalan setengah.
-          script_stop: true
           script: |
             set -euo pipefail
 
@@ -54,8 +52,6 @@ jobs:
               exit 1
             }
 
-            # --hard: folder ini milik deploy; edit manual apa pun akan hilang,
-            # itu memang dikehendaki.
             git fetch origin development
             git reset --hard origin/development
 
