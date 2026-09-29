@@ -106,11 +106,15 @@ services:
     user: "${DOCKER_UID:-1000}:${DOCKER_GID:-1000}"
     command: ["php-fpm", "-F"]
     healthcheck:
+      # Entry point melakukan migrate+seed DI ATAS start php-fpm, dan di run
+      # pertama migration konversi dataset bisa lama. Jendela harus lebih besar
+      # dari start_period+retries, kalau tidak container dicap unhealthy saat
+      # FPM belum sempat menyala (depends_on: service_healthy di web menolak).
       test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 30s
+      retries: 6
+      start_period: 120s
 
   # ---------------------------------------------------------------------------
   #  Nginx — satu-satunya service yang terekspos ke host.
