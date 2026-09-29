@@ -1,14 +1,14 @@
 name: Deploy to VPS
 
-# Deploy dijalankan di VPS, bukan di GitHub runner. File ini hanya:
+# Fase sekarang: development-first. Deploy dijalankan di VPS, bukan di GitHub
+# runner. File ini hanya:
 #   1. sinkronkan kode di ~/axon-sales-report (git fetch + reset)
-#   2. panggil `make deploy`
-# Urutan deploy sebenarnya ada di Makefile, jadi bisa diuji manual di VPS
-# dengan `make deploy` sebelum push.
+#   2. panggil `make deploy-dev` (stack development, docker-compose.yml)
+# Urutan deploy ada di Makefile, jadi bisa diuji manual di VPS dengan
+# `make deploy-dev` sebelum push.
 #
-# `git reset --hard` sengaja TIDAK dipindah ke Makefile: kalau ikut
-# terpanggil oleh `make deploy` di laptop, semua kerjaan yang belum di-commit
-# akan hilang.
+# `git reset --hard` sengaja TIDAK dipindah ke Makefile: kalau ikut terpanggil
+# oleh `make deploy-dev` di laptop, semua kerjaan yang belum di-commit hilang.
 on:
   push:
     branches: [development]
@@ -24,17 +24,20 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Tidak perlu actions/checkout: seluruh proses terjadi di VPS, dan
-      # script ini memakai repo yang sudah ada di ~/axon-sales-report.
+      # Tidak perlu actions/checkout: seluruh proses terjadi di VPS, dan script
+      # ini memakai repo yang sudah ada di ~/axon-sales-report.
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
+          # script_stop: dengan set -e di dalam bash, exit code error harus
+          # benar-benar menggagalkan step ini (tanpa ini job bisa lolos walau
+          # make deploy gagal).
+          script_stop: true
           script: |
             set -euo pipefail
-
 
             cd ~/axon-sales-report || {
               echo "[FAIL] folder ~/axon-sales-report belum ada, clone dulu:"
@@ -52,8 +55,21 @@ jobs:
               echo "       cek: docker compose version / install plugin compose"
               exit 1
             }
+            docker info >/dev/null 2>&1 || {
+              echo "[FAIL] Docker daemon tidak jalan di VPS"
+              echo "       jalankan: systemctl start docker (atau sesuaikan distro)"
+              exit 1
+            }
+
+            # Stack development butuh .env biasa (Laravel), bukan .env.production.
+            [ -f .env ] || {
+              echo "[FAIL] .env belum ada di ~/axon-sales-report"
+              echo "       cp .env.example .env"
+              echo "       lalu isi APP_KEY (entry point mengisi otomatis bila kosong)"
+              exit 1
+            }
 
             git fetch origin development
             git reset --hard origin/development
 
-            make deploy
+            make deploy-dev

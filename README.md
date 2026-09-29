@@ -210,36 +210,32 @@ Yang perlu diketahui:
   (`storage/logs`, `bootstrap/cache`) milik user host, bukan root. Di Windows
   nilai ini diabaikan.
 
-### Produksi
+### Deployment ke VPS — development-first
+
+Fase sekarang mengirim branch `development` ke VPS dengan **stack development**
+(`docker-compose.yml`). Cukup `.env` biasa — tidak butuh file env produksi.
+Hasil tampil di `http://<IP>:8000` (login `admin@axon.test` / `password`).
 
 ```bash
-cp .env.production.example .env.production      # isi APP_KEY, APP_DB_PASSWORD, MYSQL_ROOT_PASSWORD
-make check-prod                                 # fail cepat kalau ada yang kosong
-make deploy                                     # build + up + health check + prune
+cd ~/axon-sales-report
+cp .env.example .env        # entry point mengisi APP_KEY otomatis bila kosong
+make deploy-dev             # build + up + health check
 ```
 
-`make deploy` = `docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build`
-+ health check `GET /up` (retry 30×2 detik) + `docker image prune`. Itulah
-perintah yang dijalankan `.github/workflows/deploy.yml` di VPS — jadi
-urutan deploy ada di satu tempat dan bisa diujicoba manual lewat SSH
-sebelum push.
+`make deploy-dev` = `docker compose -f docker-compose.yml up -d --build` + health
+check `GET /up` (retry 30×2 detik). Perintah inilah yang dijalankan
+`.github/workflows/deploy.yml` saat push `development` — urutan deploy ada di
+satu tempat dan bisa diuji manual lewat SSH sebelum push.
 
-Bedanya dari dev: image `runtime` tidak memuat composer maupun dev
-dependency, aset frontend sudah di-build saat image dibuat, tidak ada bind
-mount source, service `migrate` berjalan sekali sebelum web & queue start,
-aplikasi berjalan sebagai non-root `www-data`, dan MySQL tidak publish port
-ke host.
+Perlu diingat: stack development mempublikasikan port `8000` / `3307` / `5173`
+dan `APP_DEBUG=true` — cocok untuk demo/development bersama, bukan
+untuk paparan internet produksi. Saat tahap produksi dimulai, mesin produksi
+(image runtime, compose terpisah, `.env.production`) akan dibuat kembali di
+repo ini.
 
-> **Satu file env untuk semuanya.** `.env.production` dipakai dua kali:
-> `--env-file` untuk interpolasi `${APP_DB_*}` / `${MYSQL_ROOT_PASSWORD}`,
-> dan `env_file` untuk environment container. Jangan jalankan compose
-> produksi tanpa `--env-file` itu (perintah manual ada di `make deploy`).
-> `make check-prod` menolak deploy kalau `APP_KEY`, `APP_DB_PASSWORD`, atau
-> `MYSQL_ROOT_PASSWORD` kosong.
-
-> **`git fetch` + `git reset --hard` di deploy.yml, bukan di Makefile.** Kalau
-> ikut dipindah ke Makefile, `make deploy` di laptop development akan
-> menghapus semua pekerjaan yang belum di-commit.
+> **`git fetch` + `git reset --hard` tetap di deploy.yml, bukan di Makefile.**
+> Kalau ikut dipindah ke Makefile, `make deploy-dev` di laptop development
+> akan menghapus semua pekerjaan yang belum di-commit.
 
 > `route:cache` sengaja tidak dipakai: `routes/web.php` masih memuat closure,
 > dan `route:cache` gagal pada closure. `config:cache` dan `view:cache` tetap
@@ -290,12 +286,11 @@ Jalankan `make help` untuk daftar lengkap.
 | `make quality` | cek kualitas data |
 | `make test` | jalankan test |
 | `make clean` | bersihkan cache + build artifact |
-| `make check-prod` | pastikan `.env.production` lengkap (APP_KEY, DB, root pw) |
-| `make deploy` | build + up + migrate + health check + prune (dipakai deploy.yml) |
-| `make health` | cek `/up` saja (retry 30×2 detik) |
-| `make logs-prod` | stream log container produksi |
-| `make ps-prod` | status container produksi |
-| `make down-prod` | stop produksi (tanpa menghapus database) |
+| `make deploy-dev` | build + start stack development + health check (dipakai deploy.yml) |
+| `make health-dev` | cek `/up` stack development saja (retry 30×2 detik) |
+| `make logs-dev` | stream log container stack development |
+| `make ps-dev` | status container stack development |
+| `make down-dev` | stop stack development (tanpa menghapus database) |
 
 ## Menjalankan Test
 

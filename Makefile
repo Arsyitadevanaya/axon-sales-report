@@ -15,7 +15,19 @@
 #  dibuat atau dihapus oleh Makefile ini.
 # =============================================================================
 
-SHELL := sh.exe
+# Shell yang dipakai make untuk setiap recipe & untuk $(shell ...).
+# Wajib DITARUH sebelum baris `UNAME_S := $(shell ...)` di bawah.
+#  - Windows  : pakai sh.exe (ada di Git for Windows); tanpa ini make Windows
+#               justru memakai cmd.exe untuk menjalankan recipe.
+#  - Linux    : biarkan /bin/sh. JANGAN menaruh sh.exe sebelum $(shell uname),
+#               karena di Linux make akan mencetak
+#               `make: sh.exe: No such file or directory` saat parsing.
+ifdef COMSPEC
+	SHELL := sh.exe
+else
+	SHELL := /bin/sh
+endif
+
 .DEFAULT_GOAL := help
 
 # -----------------------------------------------------------------------------
@@ -48,17 +60,13 @@ DBUSER ?= root
 DUMP   := source/axon_sales_mysql.sql
 ROWS   := 3864
 
-# File env untuk semua perintah compose produksi.
-#
-# Karena file ini dipakai untuk dua keperluan sekaligus, tidak perlu .env
-# terpisah di VPS:
-#   1. --env-file  -> sumber interpolasi ${APP_DB_*}, ${MYSQL_ROOT_PASSWORD}
-#   2. env_file    -> dibaca container lewat docker-compose.prod.yml
-ENVFILE := .env.production
-PROD    := docker compose -f docker-compose.prod.yml --env-file $(ENVFILE)
+# Stack development (docker-compose.yml). Env dibaca dari .env biasa — compose
+# membaca .env di folder proyek untuk interpolasi dan env_file service.
+# Dipakai laptop (show hasil) dan VPS development.
+DEV_COMPOSE := docker compose -f docker-compose.yml
 
 .PHONY: help check install import verify setup migrate seed fix quality dev test clean
-.PHONY: check-prod deploy health logs-prod ps-prod down-prod
+.PHONY: deploy-dev health-dev logs-dev ps-dev down-dev
 
 # -----------------------------------------------------------------------------
 help:
@@ -87,16 +95,15 @@ help:
 	@echo "    make fix         data:quality --fix (TRIM + konversi utf8mb4)"
 	@echo "    make quality     php artisan data:quality"
 	@echo "    make test        php artisan test"
+	@echo ""
+	@echo "  Docker development (VPS / tunjukan hasil, push ke development):"
+	@echo ""
+	@echo "    make deploy-dev  build + start + health check"
+	@echo "    make health-dev  cek route /up saja"
+	@echo "    make logs-dev    log container stack dev"
+	@echo "    make ps-dev      status container stack dev"
+	@echo "    make down-dev    stop stack dev (database tetap aman)"
 	@echo "    make clean       bersihkan cache + build"
-	@echo ""
-	@echo "  Docker produksi (dipakai deploy.yml di VPS):"
-	@echo ""
-	@echo "    make check-prod  pastikan $(ENVFILE) lengkap"
-	@echo "    make deploy      build + migrate + health check + prune"
-	@echo "    make health      cek route /up saja"
-	@echo "    make logs-prod   log container produksi"
-	@echo "    make ps-prod     status container produksi"
-	@echo "    make down-prod   stop produksi (database tetap aman)"
 	@echo ""
 	@echo "  Login development:"
 	@echo "    admin@axon.test / analyst@axon.test / viewer@axon.test"
@@ -204,100 +211,50 @@ clean:
 	@echo "[OK] Cache dan build artifact dibersihkan."
 
 # =============================================================================
-#  Docker produksi
+#  Docker development (varian docker-compose.yml)
 #
-#  Perintah ini yang dipanggil .github/workflows/deploy.yml lewat `make deploy`.
-#  Jadi urutan deploy ada di satu tempat: kalau perlu diubah, cukup ubah
-#  target deploy di bawah, bukan di dalam YAML.
-#
-#  Yang TIDAK ada di sini: git pull. Sinkronisasi kode tetap di deploy.yml,
-#  karena `git reset --hard` berbahaya kalau ikut terpakai di laptop.
-#
-#  Target di bawah butuh `docker compose` v2. Semua perintah memakai
-#  --env-file $(ENVFILE) supaya nilai APP_DB_* & MYSQL_ROOT_PASSWORD dibaca dari
-#  file yang sama dengan yang dibaca container.
+#  TIDAK butuh .env.production — cukup .env biasa (copy .env.example .env).
+#  Dipanggil .github/workflows/deploy.yml untuk branch development. Untuk
+#  menunjukan hasil di laptop: make deploy-dev lalu buka http://localhost:8000
+#  (login admin@axon.test / password).
 # =============================================================================
 
-# -----------------------------------------------------------------------------
-#  check-prod
-#  Fail cepat sebelum build 3-5 menit, dengan pesan yang menyebut file & key.
-#  APP_KEY wajib: tanpa itu session dan cookie tidak bisa diverifikasi.
-#  APP_DB_PASSWORD wajib: compose menolak start mysql tanpa password user app.
-# -----------------------------------------------------------------------------
-check-prod:
-	@test -f '$(ENVFILE)' || { \
-		echo "[FAIL] $(ENVFILE) tidak ditemukan."; \
-		echo "       Buat dari template, lalu isi nilainya:"; \
-		echo "         cp .env.production.example $(ENVFILE)"; \
+deploy-dev:
+	@test -f '.env' || { \
+		echo "[FAIL] .env tidak ditemukan."; \
+		echo "       Buat dari template: cp .env.example .env"; \
 		exit 1; \
 	}
-	@for key in APP_KEY APP_DB_PASSWORD MYSQL_ROOT_PASSWORD; do \
-		val=$$(grep -E "^$$key=" '$(ENVFILE)' | head -n 1 | cut -d= -f2- | tr -d '"'); \
-		if [ -z "$$val" ]; then \
-			echo "[FAIL] $$key kosong di $(ENVFILE)"; \
-			exit 1; \
-		fi; \
-	done
-	@echo "[OK] $(ENVFILE) lengkap"
-
-# -----------------------------------------------------------------------------
-#  deploy — dipanggil deploy.yml
-#
-#  Yang terjadi:
-#    1. check-prod: fail cepat kalau env belum lengkap
-#    2. build image (--build) lalu up. Service `migrate` jalan sekali dan
-#       compose menunggu sampai selesai sebelum service php & queue start,
-#       jadi tidak perlu memanggil `artisan migrate` manual.
-#    3. health: route /up harus jawab. Dicek dari dalam compose network supaya
-#       tidak bergantung pada port host.
-#    4. image lama di-prune supaya disk VPS tidak menumpuk tiap deploy.
-#
-#  Kalau health gagal, log 100 baris terakhir ikut dicetak supaya jelas apa
-#  yang salah tanpa perlu SSH manual.
-# -----------------------------------------------------------------------------
-deploy: check-prod
-	@echo "[==> ] Build + start container produksi"
-	@$(PROD) up -d --build --remove-orphans
-	@$(MAKE) --no-print-directory health
-	@echo "[==> ] Membersihkan image lama"
-	@docker image prune -f
+	@echo "[==> ] Build + start stack development"
+	@$(DEV_COMPOSE) up -d --build --remove-orphans
+	@$(MAKE) --no-print-directory health-dev
 	@echo ""
-	@echo "[OK] Deploy selesai. Cek: make ps-prod / make logs-prod"
+	@echo "[OK] Stack development jalan: http://localhost:8000"
 
-# -----------------------------------------------------------------------------
-#  health — retry 30x dengan jeda 2 detik (maks 60 detik).
-#  Container yang baru start butuh waktu boot PHP-FPM + cache konfigurasi.
-#  route /up ada di bootstrap/app.php (health: '/up'), jadi tidak butuh auth.
-# -----------------------------------------------------------------------------
-health:
+health-dev:
 	@i=1; \
 	while [ $$i -le 30 ]; do \
-		if $(PROD) exec -T web wget -q -O /dev/null http://127.0.0.1/up; then \
+		if $(DEV_COMPOSE) exec -T web wget -q -O /dev/null http://127.0.0.1/up; then \
 			echo "[OK] Aplikasi sehat setelah percobaan ke-$$i"; \
 			exit 0; \
 		fi; \
 		if [ $$i -eq 30 ]; then \
 			echo "[FAIL] /up tidak merespons dalam 30 percobaan"; \
 			echo "--- ps ---"; \
-			$(PROD) ps; \
+			$(DEV_COMPOSE) ps; \
 			echo "--- logs (100 baris terakhir) ---"; \
-			$(PROD) logs --tail=100; \
+			$(DEV_COMPOSE) logs --tail=100; \
 			exit 1; \
 		fi; \
 		i=$$((i+1)); \
 		sleep 2; \
 	done
 
-# -----------------------------------------------------------------------------
-#  Helper operasional. Tidak dipanggil deploy.yml, tapi dipakai saat debug.
-#  down-prod TIDAK memakai -v: volume mysql-data harus aman, mengosongkan
-#  database produksi bukan hal yang boleh terjadi karena salah perintah.
-# -----------------------------------------------------------------------------
-logs-prod:
-	$(PROD) logs -f --tail=100
+logs-dev:
+	$(DEV_COMPOSE) logs -f --tail=100
 
-ps-prod:
-	$(PROD) ps
+ps-dev:
+	$(DEV_COMPOSE) ps
 
-down-prod:
-	$(PROD) down
+down-dev:
+	$(DEV_COMPOSE) down
