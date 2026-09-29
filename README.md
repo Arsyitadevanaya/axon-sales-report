@@ -23,6 +23,7 @@ Menggantikan dashboard PowerBI statis agar tim sales & manajemen bisa mengambil 
 ├── app/            # Kode aplikasi (controllers, models, services)
 ├── config/         # Konfigurasi Laravel
 ├── database/       # Migrations, factories, seeders
+├── docker/         # Konfigurasi container: nginx, php-fpm, php.ini, entrypoint
 ├── docs/           # Dokumentasi proyek (PRD, arsitektur, keamanan, dll.)
 ├── public/         # Entry point (index.php, aset build)
 ├── resources/      # Frontend: Vue/JS/CSS, views
@@ -156,6 +157,94 @@ composer run dev       # Linux/macOS
 npm run build
 ```
 
+## Menjalankan dengan Docker
+
+Docker Desktop (Windows/macOS) atau Docker Engine + Compose v2 (Linux). Satu
+perintah ini menggantikan seluruh langkah 1-4 di atas: PHP, MySQL, import
+dataset, migration, seeder, dan Vite dijalankan di dalam container.
+
+```bash
+copy .env.example .env        # Windows — hanya supaya APP_KEY ikut terbawa
+docker compose up -d --build
+```
+
+Buka <http://localhost:8000>, login `admin@axon.test` / `password`.
+
+| Service | Port host | Tugas |
+|---------|-----------|-------|
+| `web` | 8000 | Nginx, satu-satunya service yang terekspos |
+| `php` | — | PHP 8.2 FPM, aplikasi |
+| `queue` | — | `queue:work` (queue & session di database) |
+| `node` | 5173 | Vite dev server + HMR |
+| `mysql` | 3307 | MySQL 8, port di host digeser supaya tidak bentrok dengan MySQL lokal |
+
+```bash
+docker compose logs -f php          # log aplikasi
+docker compose exec php bash        # shell di dalam container
+docker compose exec php php artisan test
+docker compose exec php ./vendor/bin/pint
+docker compose exec php php artisan data:quality   # cek 3.864 baris dataset
+docker compose down                 # stop
+docker compose down -v              # stop + HAPUS database, vendor, node_modules
+```
+
+Yang perlu diketahui:
+
+- **Dataset diimpor sendiri.** Dump `source/axon_sales_mysql.sql` dipetakan ke
+  `/docker-entrypoint-initdb.d/`, jadi MySQL mengimpornya saat volume
+  `mysql-data` pertama kali dibuat. Karena itu `docker compose down -v`
+  menghapus database — setelah itu `up` mengimpor ulang dari nol.
+- **`vendor` dan `node_modules` pakai named volume**, bukan bind mount:
+  ribuan file di bind mount Windows/Linux sangat lambat. Isi volume diambil
+  dari image saat pertama kali dipakai, jadi `composer install` & `npm install`
+  tidak perlu dijalankan manual.
+- **Kredensial container terpisah dari `.env`.** Compose memakai
+  `APP_DB_*` / `MYSQL_ROOT_PASSWORD` supaya tidak bentrok dengan `DB_*` milik
+  MySQL lokal. Semuanya bisa ditimpa dari `.env`, misalnya
+  `APP_PORT_HOST=8080`.
+- **HMR** menulis `public/hot`. Vite di dalam container hanya bisa bind ke
+  `0.0.0.0`, jadi `VITE_DEV_HOST` (default `localhost`) dipakai untuk menulis
+  alamat yang benar-benar bisa dibuka browser. Kalau diakses dari komputer lain
+  di jaringan, set `VITE_DEV_HOST=192.168.x.x` dan publish ulang port 5173.
+- **`user: 1000:1000`** di service `php`/`queue` supaya file yang dibuat
+  (`storage/logs`, `bootstrap/cache`) milik user host, bukan root. Di Windows
+  nilai ini diabaikan.
+
+### Produksi
+
+```bash
+cp .env.production.example .env.production      # isi APP_KEY, APP_DB_PASSWORD, MYSQL_ROOT_PASSWORD
+make check-prod                                 # fail cepat kalau ada yang kosong
+make deploy                                     # build + up + health check + prune
+```
+
+`make deploy` = `docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build`
++ health check `GET /up` (retry 30×2 detik) + `docker image prune`. Itulah
+perintah yang dijalankan `.github/workflows/deploy.yml` di VPS — jadi
+urutan deploy ada di satu tempat dan bisa diujicoba manual lewat SSH
+sebelum push.
+
+Bedanya dari dev: image `runtime` tidak memuat composer maupun dev
+dependency, aset frontend sudah di-build saat image dibuat, tidak ada bind
+mount source, service `migrate` berjalan sekali sebelum web & queue start,
+aplikasi berjalan sebagai non-root `www-data`, dan MySQL tidak publish port
+ke host.
+
+> **Satu file env untuk semuanya.** `.env.production` dipakai dua kali:
+> `--env-file` untuk interpolasi `${APP_DB_*}` / `${MYSQL_ROOT_PASSWORD}`,
+> dan `env_file` untuk environment container. Jangan jalankan compose
+> produksi tanpa `--env-file` itu (perintah manual ada di `make deploy`).
+> `make check-prod` menolak deploy kalau `APP_KEY`, `APP_DB_PASSWORD`, atau
+> `MYSQL_ROOT_PASSWORD` kosong.
+
+> **`git fetch` + `git reset --hard` di deploy.yml, bukan di Makefile.** Kalau
+> ikut dipindah ke Makefile, `make deploy` di laptop development akan
+> menghapus semua pekerjaan yang belum di-commit.
+
+> `route:cache` sengaja tidak dipakai: `routes/web.php` masih memuat closure,
+> dan `route:cache` gagal pada closure. `config:cache` dan `view:cache` tetap
+> dijalankan saat container start.
+
 ## Komponen UI (PrimeVue)
 
 PrimeVue dipasang dalam mode **`unstyled`**: PrimeVue hanya memberi logika
@@ -201,6 +290,12 @@ Jalankan `make help` untuk daftar lengkap.
 | `make quality` | cek kualitas data |
 | `make test` | jalankan test |
 | `make clean` | bersihkan cache + build artifact |
+| `make check-prod` | pastikan `.env.production` lengkap (APP_KEY, DB, root pw) |
+| `make deploy` | build + up + migrate + health check + prune (dipakai deploy.yml) |
+| `make health` | cek `/up` saja (retry 30×2 detik) |
+| `make logs-prod` | stream log container produksi |
+| `make ps-prod` | status container produksi |
+| `make down-prod` | stop produksi (tanpa menghapus database) |
 
 ## Menjalankan Test
 
