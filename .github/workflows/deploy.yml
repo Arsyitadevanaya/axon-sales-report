@@ -1,0 +1,29 @@
+name: Deploy to Azure VPS
+
+on:
+  push:
+    branches:
+      - development # atau branch staging/dev Anda
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            cd ~/axon-sales # folder project di VPS
+            git pull origin development
+            docker compose -f compose.prod.yml up -d --build
+            docker compose -f compose.prod.yml exec -T app php artisan migrate --force
+            docker compose -f compose.prod.yml exec -T app php artisan config:cache
+            docker compose -f compose.prod.yml exec -T app php artisan route:cache
+            docker compose -f compose.prod.yml exec -T app php artisan view:cache
