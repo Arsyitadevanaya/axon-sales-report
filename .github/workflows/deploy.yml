@@ -1,7 +1,7 @@
 name: Deploy to VPS
 
 # Deploy dijalankan di VPS, bukan di GitHub runner. File ini hanya:
-#   1. sinkronkan kode di ~/axon-sales (git fetch + reset)
+#   1. sinkronkan kode di ~/axon-sales-report (git fetch + reset)
 #   2. panggil `make deploy`
 # Urutan deploy sebenarnya ada di Makefile, jadi bisa diuji manual di VPS
 # dengan `make deploy` sebelum push.
@@ -25,7 +25,7 @@ jobs:
 
     steps:
       # Tidak perlu actions/checkout: seluruh proses terjadi di VPS, dan
-      # script ini memakai repo yang sudah ada di ~/axon-sales.
+      # script ini memakai repo yang sudah ada di ~/axon-sales-report.
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.2.2
         with:
@@ -35,9 +35,10 @@ jobs:
           script: |
             set -euo pipefail
 
-            cd ~/axon-sales || {
-              echo "[FAIL] folder ~/axon-sales belum ada, clone dulu:"
-              echo "       git clone <repo> ~/axon-sales"
+
+            cd ~/axon-sales-report || {
+              echo "[FAIL] folder ~/axon-sales-report belum ada, clone dulu:"
+              echo "       git clone <repo> ~/axon-sales-report"
               exit 1
             }
 
