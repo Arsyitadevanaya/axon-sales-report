@@ -1,14 +1,5 @@
 name: Deploy to VPS
 
-# Fase sekarang: development-first. Deploy dijalankan di VPS, bukan di GitHub
-# runner. File ini hanya:
-#   1. sinkronkan kode di /var/www/axon-sales-report (git fetch + reset)
-#   2. panggil `make deploy-dev` (stack development, docker-compose.yml)
-# Urutan deploy ada di Makefile, jadi bisa diuji manual di VPS dengan
-# `make deploy-dev` sebelum push.
-#
-# `git reset --hard` sengaja TIDAK dipindah ke Makefile: kalau ikut terpanggil
-# oleh `make deploy-dev` di laptop, semua kerjaan yang belum di-commit hilang.
 on:
   push:
     branches: [development]
@@ -24,17 +15,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Tidak perlu actions/checkout: seluruh proses terjadi di VPS, dan script
-      # ini memakai repo yang sudah ada di /var/www/axon-sales-report.
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
-          # script_stop: dengan set -e di dalam bash, exit code error harus
-          # benar-benar menggagalkan step ini (tanpa ini job bisa lolos walau
-          # make deploy gagal).
           script_stop: true
           script: |
             set -euo pipefail
@@ -70,6 +56,16 @@ jobs:
             }
 
             git fetch origin development
+
+            git checkout --quiet development
+
+            branch="$(git branch --show-current)"
+            if [ "$branch" != "development" ]; then
+              echo "[FAIL] branch aktif di server: $branch (harus development)"
+              echo "       Perbaiki manual: cd ~/axon-sales-report && git checkout development"
+              exit 1
+            fi
+
             git reset --hard origin/development
 
             make deploy-dev
