@@ -10,7 +10,6 @@ const showingNavigationDropdown = ref(false);
 const routeLabels = {
     dashboard: 'Dashboard',
     'profile.edit': 'Profile',
-    'customers.index': 'Customers',
     customer: 'Customer',
 };
 

@@ -61,7 +61,7 @@ const onSearchInput = () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
         router.get(
-            route('customers.index'),
+            route('customer'),
             { search: search.value || undefined },
             { preserveState: true, preserveScroll: true, replace: true },
         );
@@ -72,7 +72,7 @@ const clearSearch = () => {
     search.value = '';
     clearTimeout(searchTimer);
     router.get(
-        route('customers.index'),
+        route('customer'),
         {},
         { preserveState: true, preserveScroll: true, replace: true },
     );
