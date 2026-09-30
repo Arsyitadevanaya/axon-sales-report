@@ -66,7 +66,7 @@ ROWS   := 3864
 DEV_COMPOSE := docker compose -f docker-compose.yml
 
 .PHONY: help check install import verify setup migrate seed fix quality dev test clean
-.PHONY: deploy-dev health-dev logs-dev ps-dev down-dev
+.PHONY: deploy-dev health-dev reload-php logs-dev ps-dev down-dev
 
 # -----------------------------------------------------------------------------
 help:
@@ -98,8 +98,8 @@ help:
 	@echo ""
 	@echo "  Docker development (VPS / tunjukan hasil, push ke development):"
 	@echo ""
-	@echo "    make deploy-dev  build + start + health check"
-	@echo "    make health-dev  cek route /up saja"
+	@echo "    make deploy-dev  build aset + start stack + health check"
+	@echo "    make health-dev  cek /up DAN public/build/manifest.json"
 	@echo "    make logs-dev    log container stack dev"
 	@echo "    make ps-dev      status container stack dev"
 	@echo "    make down-dev    stop stack dev (database tetap aman)"
@@ -217,6 +217,10 @@ clean:
 #  Dipanggil .github/workflows/deploy.yml untuk branch development. Untuk
 #  menunjukan hasil di laptop: make deploy-dev lalu buka http://localhost:8000
 #  (login admin@axon.test / password).
+#
+#  `deploy-dev` menjalankan container `node` yang build aset frontend sekali
+#  lalu selesai. Nginx (`web`) menunggu build itu sukses, jadi kalau build
+#  gagal halaman tidak pernah muncul dengan aset setengah jadi.
 # =============================================================================
 
 deploy-dev:
@@ -227,21 +231,48 @@ deploy-dev:
 	}
 	@echo "[==> ] Build + start stack development"
 	@$(DEV_COMPOSE) up -d --build --remove-orphans
+	@$(MAKE) --no-print-directory reload-php
 	@$(MAKE) --no-print-directory health-dev
 	@echo ""
 	@echo "[OK] Stack development jalan: http://localhost:8000"
 
+# Minta php-fpm reload graceful (SIGUSR2) supaya worker baru mengambil
+# manifest Vite terbaru.
+#
+# Kenapa ini wajib setelah mode build: Illuminate\Foundation\Vite menyimpan
+# manifest di static array per proses dan TIDAK pernah memvalidasinya lagi
+# (Vite.php, manifest()). Karena `vite build` memberi nama aset baru yang
+# berhash dan menghapus yang lama, worker yang sudah pernah merender halaman
+# akan terus menunjuk nama file yang sudah tidak ada -> semua aset 404 ->
+# halaman putih. Dulu tidak terjadi karena `public/hot` membuat Laravel
+# membaca hot file, bukan manifest.
+#
+# SIGUSR2 = reload graceful: permintaan yang sedang berjalan diselesaikan,
+# worker baru mulai dari cache kosong. Dipakai, bukan `restart php`, karena
+# restart akan menjalankan ulang entrypoint (migrate + seed) tanpa perlu.
+reload-php:
+	@echo "[==> ] Reload php-fpm (buang cache manifest Vite)"
+	@$(DEV_COMPOSE) exec -T --user root php sh -c 'kill -USR2 1' \
+		|| { echo "       SIGUSR2 gagal, fallback ke restart php"; $(DEV_COMPOSE) restart php; }
+
+# Cek dua hal, bukan satu:
+#   - /up        -> PHP-FPM + nginx sudah melayani
+#   - manifest   -> aset frontend benar-benar sudah di-build
+# Hanya /up saja tidak cukup: PHP bisa sehat sementara public/build belum ada,
+# sehingga setiap halaman meminta /build/... dan mendapat 404.
 health-dev:
 	@i=1; \
 	while [ $$i -le 30 ]; do \
-		if $(DEV_COMPOSE) exec -T web wget -q -O /dev/null http://127.0.0.1/up; then \
-			echo "[OK] Aplikasi sehat setelah percobaan ke-$$i"; \
+		if $(DEV_COMPOSE) exec -T web sh -c 'wget -q -O /dev/null http://127.0.0.1/up && test -s /var/www/html/public/build/manifest.json'; then \
+			echo "[OK] Aplikasi + aset frontend sehat setelah percobaan ke-$$i"; \
 			exit 0; \
 		fi; \
 		if [ $$i -eq 30 ]; then \
-			echo "[FAIL] /up tidak merespons dalam 30 percobaan"; \
+			echo "[FAIL] /up atau public/build/manifest.json belum siap dalam 30 percobaan"; \
 			echo "--- ps ---"; \
 			$(DEV_COMPOSE) ps; \
+			echo "--- logs node (build aset, 50 baris) ---"; \
+			$(DEV_COMPOSE) logs --tail=50 node; \
 			echo "--- logs (100 baris terakhir) ---"; \
 			$(DEV_COMPOSE) logs --tail=100; \
 			exit 1; \

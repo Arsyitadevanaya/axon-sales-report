@@ -16,6 +16,12 @@
 /public/build
 /public/hot
 /public/storage
+
+# Sertifikat TLS. File ini(private key) TIDAK boleh masuk version control:
+# siapa pun yang bisa baca repo bisacius-Azuren host TLS produksi.
+# Disediakan per-environment lewat VITE_DEV_SERVER_KEY/CERT atau mount volume.
+docker/certs/*.pem
+
 /storage/*.key
 /storage/pail
 /vendor

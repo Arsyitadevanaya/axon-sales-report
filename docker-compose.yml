@@ -6,7 +6,7 @@
 #    php     PHP 8.2 FPM (HMR: bind mount source + volume vendor)
 #    web     Nginx, aplikasi di http://localhost:8000
 #    queue   Queue worker (queue connection = database)
-#    node    Vite dev server, di http://localhost:5173
+#    node    Build aset frontend sekali, lalu selesai (tidak ada dev server)
 #
 #  Prasyarat: .env sudah ada (copy .env.example .env) supaya APP_KEY ikut
 #  terbawa ke dalam container.
@@ -36,9 +36,6 @@ x-app-env: &app-env
   CACHE_STORE: database
   SESSION_DRIVER: database
   QUEUE_CONNECTION: database
-  # Alamat Vite yang dibuka browser di host. Dipakai vite.config.js untuk
-  # menulis public/hot, karena dari container Vite hanya tahu 0.0.0.0.
-  VITE_DEV_HOST: ${VITE_DEV_HOST:-localhost}
 
 x-app-volumes: &app-volumes
   # :cached hanya berpengaruh di Docker Desktop (macOS/Windows), harmless di
@@ -62,7 +59,6 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     environment:
-      VITE_DEV_HOST: dev-axon-kel4.indonesiacentral.cloudapp.azure.com
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
       MYSQL_ROOT_HOST: "%"
       MYSQL_DATABASE: ${APP_DB_DATABASE:-classicmodels}
@@ -96,7 +92,6 @@ services:
     env_file:
       - .env
     environment:
-      VITE_DEV_HOST: dev-axon-kel4.indonesiacentral.cloudapp.azure.com
       <<: *app-env
       # Entry point: tunggu DB -> migrate -> seed -> jalankan CMD.
       AUTO_MIGRATE: "true"
@@ -119,7 +114,7 @@ services:
       start_period: 120s
 
   # ---------------------------------------------------------------------------
-  #  Nginx — satu-satunya service yang terekspos ke host.
+  #  Nginx — service yang diekspos ke host (proxy ke PHP-FPM).
   # ---------------------------------------------------------------------------
   web:
     image: nginx:1.27-alpine
@@ -127,6 +122,11 @@ services:
     depends_on:
       php:
         condition: service_healthy
+      # Tunggu build aset selesai sukses dulu. Kalau build gagal, nginx TIDAK
+      # start — deploy berhenti dengan jelas, bukan menyisakan halaman yang
+      # meminta /build/manifest.json yang belum ada.
+      node:
+        condition: service_completed_successfully
     ports:
       - "${APP_PORT_HOST:-8000}:80"
     volumes:
@@ -156,7 +156,6 @@ services:
     env_file:
       - .env
     environment:
-      VITE_DEV_HOST: dev-axon-kel4.indonesiacentral.cloudapp.azure.com
       <<: *app-env
       AUTO_MIGRATE: "false"
       AUTO_SEED: "false"
@@ -175,22 +174,21 @@ services:
       - --verbose
 
   # ---------------------------------------------------------------------------
-  #  Vite dev server — HMR untuk halaman Vue/Inertia.
-  #  Sengaja tanpa `user:` — volume node_modules dibuat oleh image node
-  #  (milik root), jadi container ini harus root agar bisa npm install.
+  #  Build aset frontend — sekali jalan, lalu container selesai.
+  #
+#  Tidak ada `ports` di sini. Vite tidak lagi jadi dev server, jadi tidak
+  #  ada yang perlu diakses dari luar, dan tidak ada lagi sertifikat yang
+  #  harus dipegangnya. TLS sepenuhnya urusan nginx host + certbot.
+  #
+  #  Tidak ada `restart:` juga. Container ini memang tugas sekali jalan;
+  #  dengan `unless-stopped` dia akan build ulang tanpa henti.
   # ---------------------------------------------------------------------------
   node:
     image: node:22-alpine
-    restart: unless-stopped
     working_dir: /var/www/html
     volumes:
-      - ./docker/certs:/var/www/html/docker/certs:ro
       - .:/var/www/html:cached
       - node_modules:/var/www/html/node_modules
-    ports:
-      - "${VITE_PORT_HOST:-5173}:5173"
-    environment:
-      VITE_DEV_HOST: dev-axon-kel4.indonesiacentral.cloudapp.azure.com
     # Volume node_modules bisa terisi sebagian dari deploy yang gagal lalu
     # terlewat ketahuan, jadi bukan cek folder tapi cek biner vite-nya.
     # npm install idempotent: tidak merusak isi volume yang sudah lengkap.
