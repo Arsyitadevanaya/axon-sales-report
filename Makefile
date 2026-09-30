@@ -1,7 +1,7 @@
 # =============================================================================
 #  Axon Sales Dashboard
 #
-#  YANG MANUSIA LAKUKAN (2 langkah, sekali saja):
+#  YANG DILAKUKAN (2 langkah, sekali saja):
 #
 #    1. Buat database   : CREATE DATABASE classicmodels
 #    2. Isi .env        : copy .env.example .env, lalu ubah DB_* ke MySQL
@@ -237,43 +237,6 @@ deploy-dev:
 	@echo ""
 	@echo "[OK] Stack development jalan: http://localhost:8000"
 
-# Daftar service sengaja ditulis, bukan `up` tanpa argumen.
-#
-# `--force-recreate` memaksa `web` dan `php` dibuat ulang BERSAMA, jadi nginx
-# selalu me-resolve IP `php` yang benar saat start. Tanpa itu, kalau `php`
-# kebetulan dapat IP baru sementara `web` masih jalan, nginx mengunci IP lama
-# dan membalas 502: "connect() failed (113: Host is unreachable)".
-#
-# `mysql` SENGAJA TIDAK ada di daftar. Ia di-recreate kalau `up` tanpa
-# argumen, yang artinya database restart tiap deploy dan `php` menunggu
-# healthcheck-nya. Volume `mysql-data` memang aman (data tidak hilang),
-# tapi downtime-nya tidak perlu dibayar di sini untuk sebuah dev server.
-#
-# `--force-recreate` plus daftar service berarti `php` menjalankan ulang
-# entrypoint-nya (migrate + seed). Keduanya idempotent, jadi aman.
-
-# Minta php-fpm reload graceful (SIGUSR2) supaya worker baru mengambil
-# manifest Vite terbaru.
-#
-# Kenapa ini wajib setelah mode build: Illuminate\Foundation\Vite menyimpan
-# manifest di static array per proses dan TIDAK pernah memvalidasinya lagi
-# (Vite.php, manifest()). Karena `vite build` memberi nama aset baru yang
-# berhash dan menghapus yang lama, worker yang sudah pernah merender halaman
-# akan terus menunjuk nama file yang sudah tidak ada -> semua aset 404 ->
-# halaman putih. Dulu tidak terjadi karena `public/hot` membuat Laravel
-# membaca hot file, bukan manifest.
-#
-# SIGUSR2 = reload graceful: permintaan yang sedang berjalan diselesaikan,
-# worker baru mulai dari cache kosong. Dipakai, bukan `restart php`, karena
-# restart akan menjalankan ulang entrypoint (migrate + seed) tanpa perlu.
-#
-# Sinyal dikirim dari HOST lewat `docker kill --signal`, bukan lewat
-# `docker compose exec`. Alasannya: `exec` menyalakan shell di dalam
-# container sebagai anak dari PID 1 (php-fpm). Saat SIGUSR2 memicu reload,
-# php-fpm mengakhiri seluruh child-nya, termasuk shell pengirimnya. Exec itu
-# lalu keluar non-zero, sempat memicu fallback `restart php`, dan php ikut
-# mati saat health-dev sedang memeriksa. Hasilnya deploy gagal.
-# `docker kill` tidak menyalakan proses apa pun di dalam container.
 reload-php:
 	@echo "[==> ] Reload php-fpm (buang cache manifest Vite)"
 	@cid=$$($(DEV_COMPOSE) ps -q php); \
@@ -286,24 +249,6 @@ reload-php:
 		$(DEV_COMPOSE) restart php; \
 	fi
 
-# Cek dua hal, bukan satu:
-#   - /up        -> PHP-FPM + nginx sudah melayani
-#   - manifest   -> aset frontend benar-benar sudah di-build
-# Hanya /up saja tidak cukup: PHP bisa sehat sementara public/build belum ada,
-# sehingga setiap halaman meminta /build/... dan mendapat 404.
-#
-# `wget http://127.0.0.1/up` di dalam container `web` SENGAJA dipakai sebagai
-# satu-satunya gerbang, karena itu satu-satunya cek yang benar-benar melewati
-# jalur yang dipakai user: browser -> nginx -> fastcgi -> php.
-#
-# Tidak ditambah cek `nc -z php 9000` atau `getent hosts php` sebagai gerbang.
-# Second itu menguji DNS dan TCP ke `php:9000` dari sisi shell, sama sekali
-# tidak menyentuh upstream yang dipakai nginx. Kalau IP yang mengunci di
-# memory nginx sudah basi, `nc -z` tetap LOLOS padahal halamannya 502.
-# Cek seperti itu hanya memberi rasa aman palsu.
-#
-# Sebagai gantinya, kalau gagal, beide dicek sebagai diagnostik supaya
-# kegagalan berikutnya bisa langsung dibaca tanpa perlu investigasi manual.
 health-dev:
 	@i=1; \
 	while [ $$i -le 30 ]; do \
