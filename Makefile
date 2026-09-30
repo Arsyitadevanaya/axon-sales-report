@@ -230,11 +230,27 @@ deploy-dev:
 		exit 1; \
 	}
 	@echo "[==> ] Build + start stack development"
-	@$(DEV_COMPOSE) up -d --build --remove-orphans
+	@$(DEV_COMPOSE) up -d --build --force-recreate --remove-orphans \
+		php queue node web
 	@$(MAKE) --no-print-directory reload-php
 	@$(MAKE) --no-print-directory health-dev
 	@echo ""
 	@echo "[OK] Stack development jalan: http://localhost:8000"
+
+# Daftar service sengaja ditulis, bukan `up` tanpa argumen.
+#
+# `--force-recreate` memaksa `web` dan `php` dibuat ulang BERSAMA, jadi nginx
+# selalu me-resolve IP `php` yang benar saat start. Tanpa itu, kalau `php`
+# kebetulan dapat IP baru sementara `web` masih jalan, nginx mengunci IP lama
+# dan membalas 502: "connect() failed (113: Host is unreachable)".
+#
+# `mysql` SENGAJA TIDAK ada di daftar. Ia di-recreate kalau `up` tanpa
+# argumen, yang artinya database restart tiap deploy dan `php` menunggu
+# healthcheck-nya. Volume `mysql-data` memang aman (data tidak hilang),
+# tapi downtime-nya tidak perlu dibayar di sini untuk sebuah dev server.
+#
+# `--force-recreate` plus daftar service berarti `php` menjalankan ulang
+# entrypoint-nya (migrate + seed). Keduanya idempotent, jadi aman.
 
 # Minta php-fpm reload graceful (SIGUSR2) supaya worker baru mengambil
 # manifest Vite terbaru.
@@ -275,6 +291,19 @@ reload-php:
 #   - manifest   -> aset frontend benar-benar sudah di-build
 # Hanya /up saja tidak cukup: PHP bisa sehat sementara public/build belum ada,
 # sehingga setiap halaman meminta /build/... dan mendapat 404.
+#
+# `wget http://127.0.0.1/up` di dalam container `web` SENGAJA dipakai sebagai
+# satu-satunya gerbang, karena itu satu-satunya cek yang benar-benar melewati
+# jalur yang dipakai user: browser -> nginx -> fastcgi -> php.
+#
+# Tidak ditambah cek `nc -z php 9000` atau `getent hosts php` sebagai gerbang.
+# Second itu menguji DNS dan TCP ke `php:9000` dari sisi shell, sama sekali
+# tidak menyentuh upstream yang dipakai nginx. Kalau IP yang mengunci di
+# memory nginx sudah basi, `nc -z` tetap LOLOS padahal halamannya 502.
+# Cek seperti itu hanya memberi rasa aman palsu.
+#
+# Sebagai gantinya, kalau gagal, beide dicek sebagai diagnostik supaya
+# kegagalan berikutnya bisa langsung dibaca tanpa perlu investigasi manual.
 health-dev:
 	@i=1; \
 	while [ $$i -le 30 ]; do \
@@ -286,10 +315,16 @@ health-dev:
 			echo "[FAIL] /up atau public/build/manifest.json belum siap dalam 30 percobaan"; \
 			echo "--- ps ---"; \
 			$(DEV_COMPOSE) ps; \
+			echo "--- apakah 'web' bisa resolve 'php'? ---"; \
+			$(DEV_COMPOSE) exec -T web getent hosts php 2>/dev/null \
+				|| echo "  (gagal: nama 'php' tidak ter-resolve dari web)"; \
+			echo "--- IP masing-masing container ---"; \
+			$(DEV_COMPOSE) ps -q php web | xargs -r docker inspect \
+				-f '{{.Name}} -> {{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' 2>/dev/null || true; \
 			echo "--- logs node (build aset, 50 baris) ---"; \
 			$(DEV_COMPOSE) logs --tail=50 node; \
-			echo "--- logs (100 baris terakhir) ---"; \
-			$(DEV_COMPOSE) logs --tail=100; \
+			echo "--- logs php + web (100 baris terakhir) ---"; \
+			$(DEV_COMPOSE) logs --tail=100 php web; \
 			exit 1; \
 		fi; \
 		i=$$((i+1)); \
