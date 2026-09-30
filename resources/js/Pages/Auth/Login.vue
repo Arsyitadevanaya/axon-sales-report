@@ -29,72 +29,78 @@ const submit = () => {
 };
 </script>
 
+
 <template>
     <GuestLayout>
+
         <Head title="Log in" />
 
-        <div v-if="status" class="mb-4 text-sm font-medium text-green-600">
+        <div class="mb-8 text-center">
+            <h1 class="text-3xl font-bold tracking-tight text-gray-900">
+                AXON
+            </h1>
+
+            <p class="mt-2 text-sm text-gray-500">
+                Sales Dashboard
+            </p>
+        </div>
+
+        <div v-if="status" class="mb-4 rounded-lg bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
             {{ status }}
         </div>
 
-        <form @submit.prevent="submit">
+        <form @submit.prevent="submit" class="space-y-5">
+            <!-- Email -->
             <div>
-                <InputLabel for="email" value="Email" />
+                <InputLabel for="email" value="Email" class="text-sm font-medium text-gray-700" />
 
-                <TextInput
-                    id="email"
-                    type="email"
-                    class="mt-1 block w-full"
-                    v-model="form.email"
-                    required
-                    autofocus
-                    autocomplete="username"
-                />
+                <TextInput id="email" type="email"
+                    class="mt-1.5 block w-full rounded-lg border-gray-300 shadow-sm focus:border-gray-500 focus:ring-gray-500"
+                    v-model="form.email" required autofocus autocomplete="username" placeholder="Masukkan email" />
 
                 <InputError class="mt-2" :message="form.errors.email" />
             </div>
 
-            <div class="mt-4">
-                <InputLabel for="password" value="Password" />
+            <!-- Password -->
+            <div>
+                <InputLabel for="password" value="Password" class="text-sm font-medium text-gray-700" />
 
-                <TextInput
-                    id="password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    v-model="form.password"
-                    required
-                    autocomplete="current-password"
-                />
+                <TextInput id="password" type="password"
+                    class="mt-1.5 block w-full rounded-lg border-gray-300 shadow-sm focus:border-gray-500 focus:ring-gray-500"
+                    v-model="form.password" required autocomplete="current-password" placeholder="Masukkan password" />
 
                 <InputError class="mt-2" :message="form.errors.password" />
             </div>
 
-            <div class="mt-4 block">
+            <!-- Remember + Forgot Password -->
+            <div class="flex items-center justify-between">
                 <label class="flex items-center">
                     <Checkbox name="remember" v-model:checked="form.remember" />
-                    <span class="ms-2 text-sm text-gray-600"
-                        >Remember me</span
-                    >
+
+                    <span class="ms-2 text-sm text-gray-600">
+                        Remember me
+                    </span>
                 </label>
-            </div>
 
-            <div class="mt-4 flex items-center justify-end">
-                <Link
-                    v-if="canResetPassword"
-                    :href="route('password.request')"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                >
-                    Forgot your password?
+                <Link v-if="canResetPassword" :href="route('password.request')"
+                    class="text-sm font-medium text-gray-600 hover:text-gray-900">
+                    Forgot password?
                 </Link>
-
-                <PrimaryButton
-                    class="ms-4"
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
-                >
-                    Log in
-                </PrimaryButton>
             </div>
+
+            <!-- Login Button -->
+            <PrimaryButton
+                class="w-full justify-center rounded-lg bg-gray-900 py-3 text-sm font-semibold hover:bg-gray-800 focus:bg-gray-800 active:bg-gray-900"
+                :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
+                Log in
+            </PrimaryButton>
         </form>
+
+        <div class="mt-8 border-t border-gray-100 pt-6 text-center">
+            <p class="text-xs text-gray-400">
+                AXON Sales Dashboard
+            </p>
+        </div>
     </GuestLayout>
 </template>
+```

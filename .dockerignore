@@ -1,0 +1,49 @@
+# =============================================================================
+#  Yang TIDAK ikut masuk ke image.
+#
+#  Dua alasan utama:
+#    1. Keamanan — .env tidak boleh pernah ikut ter-bake (SEC-30).
+#    2. Kecepatan & ukuran image — vendor/node_modules dibangun ulang di
+#       dalam Dockerfile, jadi menyalinnya dari host cuma menambah waktu build.
+# =============================================================================
+
+# --- Rahasia & konfigurasi lokal ---
+.env
+.env.*
+!.env.example
+*.key
+
+# --- Dependensi (dibangun ulang di dalam Dockerfile) ---
+node_modules
+/vendor
+
+# --- Hasil build & cache lokal ---
+/public/build
+/public/hot
+/public/storage
+/storage/framework/cache/data
+/storage/framework/sessions
+/storage/framework/views
+/storage/logs
+/bootstrap/cache/*.php
+
+# --- Dump SQL: besar, hanya dipakai Makefile di host ---
+*.sql
+
+# --- Metadata repo & tooling editor ---
+.git
+.gitattributes
+.editorconfig
+/.github
+/.fleet
+/.idea
+/.vscode
+/.zed
+/.phpunit.cache
+.phpunit.result.cache
+Thumbs.db
+.DS_Store
+
+# Catatan: docs/ sengaja TIDAK dikecualikan — ukurannya kecil dan berguna
+# kalau image dipakai untuk debugging. vendor/ dan node_modules/ yang
+#-dihemat, bukan dokumentasinya.

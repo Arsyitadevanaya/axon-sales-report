@@ -15,7 +15,19 @@
 #  dibuat atau dihapus oleh Makefile ini.
 # =============================================================================
 
-SHELL := sh.exe
+# Shell yang dipakai make untuk setiap recipe & untuk $(shell ...).
+# Wajib DITARUH sebelum baris `UNAME_S := $(shell ...)` di bawah.
+#  - Windows  : pakai sh.exe (ada di Git for Windows); tanpa ini make Windows
+#               justru memakai cmd.exe untuk menjalankan recipe.
+#  - Linux    : biarkan /bin/sh. JANGAN menaruh sh.exe sebelum $(shell uname),
+#               karena di Linux make akan mencetak
+#               `make: sh.exe: No such file or directory` saat parsing.
+ifdef COMSPEC
+	SHELL := sh.exe
+else
+	SHELL := /bin/sh
+endif
+
 .DEFAULT_GOAL := help
 
 # -----------------------------------------------------------------------------
@@ -48,7 +60,13 @@ DBUSER ?= root
 DUMP   := source/axon_sales_mysql.sql
 ROWS   := 3864
 
+# Stack development (docker-compose.yml). Env dibaca dari .env biasa — compose
+# membaca .env di folder proyek untuk interpolasi dan env_file service.
+# Dipakai laptop (show hasil) dan VPS development.
+DEV_COMPOSE := docker compose -f docker-compose.yml
+
 .PHONY: help check install import verify setup migrate seed fix quality dev test clean
+.PHONY: deploy-dev health-dev logs-dev ps-dev down-dev
 
 # -----------------------------------------------------------------------------
 help:
@@ -77,6 +95,14 @@ help:
 	@echo "    make fix         data:quality --fix (TRIM + konversi utf8mb4)"
 	@echo "    make quality     php artisan data:quality"
 	@echo "    make test        php artisan test"
+	@echo ""
+	@echo "  Docker development (VPS / tunjukan hasil, push ke development):"
+	@echo ""
+	@echo "    make deploy-dev  build + start + health check"
+	@echo "    make health-dev  cek route /up saja"
+	@echo "    make logs-dev    log container stack dev"
+	@echo "    make ps-dev      status container stack dev"
+	@echo "    make down-dev    stop stack dev (database tetap aman)"
 	@echo "    make clean       bersihkan cache + build"
 	@echo ""
 	@echo "  Login development:"
@@ -183,3 +209,52 @@ clean:
 	php artisan optimize:clear
 	rm -rf public/build node_modules/.vite
 	@echo "[OK] Cache dan build artifact dibersihkan."
+
+# =============================================================================
+#  Docker development (varian docker-compose.yml)
+#
+#  TIDAK butuh .env.production — cukup .env biasa (copy .env.example .env).
+#  Dipanggil .github/workflows/deploy.yml untuk branch development. Untuk
+#  menunjukan hasil di laptop: make deploy-dev lalu buka http://localhost:8000
+#  (login admin@axon.test / password).
+# =============================================================================
+
+deploy-dev:
+	@test -f '.env' || { \
+		echo "[FAIL] .env tidak ditemukan."; \
+		echo "       Buat dari template: cp .env.example .env"; \
+		exit 1; \
+	}
+	@echo "[==> ] Build + start stack development"
+	@$(DEV_COMPOSE) up -d --build --remove-orphans
+	@$(MAKE) --no-print-directory health-dev
+	@echo ""
+	@echo "[OK] Stack development jalan: http://localhost:8000"
+
+health-dev:
+	@i=1; \
+	while [ $$i -le 30 ]; do \
+		if $(DEV_COMPOSE) exec -T web wget -q -O /dev/null http://127.0.0.1/up; then \
+			echo "[OK] Aplikasi sehat setelah percobaan ke-$$i"; \
+			exit 0; \
+		fi; \
+		if [ $$i -eq 30 ]; then \
+			echo "[FAIL] /up tidak merespons dalam 30 percobaan"; \
+			echo "--- ps ---"; \
+			$(DEV_COMPOSE) ps; \
+			echo "--- logs (100 baris terakhir) ---"; \
+			$(DEV_COMPOSE) logs --tail=100; \
+			exit 1; \
+		fi; \
+		i=$$((i+1)); \
+		sleep 2; \
+	done
+
+logs-dev:
+	$(DEV_COMPOSE) logs -f --tail=100
+
+ps-dev:
+	$(DEV_COMPOSE) ps
+
+down-dev:
+	$(DEV_COMPOSE) down
