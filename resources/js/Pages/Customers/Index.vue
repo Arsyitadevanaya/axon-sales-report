@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import DataTable from 'primevue/datatable';
@@ -20,7 +20,14 @@ const props = defineProps({
     },
 });
 
-const search = ref(props.filters?.search ?? '');
+const search = ref(props.filters.search ?? '');
+
+watch(
+    () => props.filters.search,
+    (value) => {
+        search.value = value ?? '';
+    },
+);
 
 const formatCurrency = (value) =>
     new Intl.NumberFormat('en-US', {
@@ -29,7 +36,27 @@ const formatCurrency = (value) =>
         maximumFractionDigits: 0,
     }).format(Number(value) || 0);
 
+const formatNumber = (value) => new Intl.NumberFormat('en-US').format(Number(value) || 0);
+
+const kpiCards = computed(() => [
+    { label: 'Total Customers', value: formatNumber(props.kpis.total_customers) },
+    { label: 'Total Orders', value: formatNumber(props.kpis.total_orders) },
+    { label: 'Total Revenue', value: formatCurrency(props.kpis.total_revenue) },
+    { label: 'Avg Order Value', value: formatCurrency(props.kpis.avg_order_value) },
+]);
+
+const rangeLabel = computed(() => {
+    const { from, to, total } = props.customers;
+
+    if (!total) {
+        return 'Tidak ada customer yang cocok';
+    }
+
+    return `Menampilkan ${formatNumber(from)}–${formatNumber(to)} dari ${formatNumber(total)} customer`;
+});
+
 let searchTimer;
+
 const onSearchInput = () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
@@ -41,12 +68,23 @@ const onSearchInput = () => {
     }, 400);
 };
 
-const kpiCards = [
-    { label: 'Total Customers', value: props.kpis.total_customers },
-    { label: 'Total Orders', value: props.kpis.total_orders },
-    { label: 'Total Revenue', value: formatCurrency(props.kpis.total_revenue) },
-    { label: 'Avg Order Value', value: formatCurrency(props.kpis.avg_order_value) },
-];
+const clearSearch = () => {
+    search.value = '';
+    clearTimeout(searchTimer);
+    router.get(
+        route('customers.index'),
+        {},
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
+};
+
+const decodeLabel = (label) => {
+    const el = document.createElement('textarea');
+    el.innerHTML = label;
+    return el.value;
+};
+
+onBeforeUnmount(() => clearTimeout(searchTimer));
 
 const dtPt = {
     root: { class: 'w-full' },
@@ -64,14 +102,8 @@ const dtPt = {
     <Head title="Customers" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <h2 class="text-xl font-semibold leading-tight text-gray-800">
-                Customers
-            </h2>
-        </template>
-
-        <div class="py-12">
-            <div class="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
+        <div class="py-8">
+            <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
                 <!-- KPI Cards -->
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div
@@ -92,21 +124,44 @@ const dtPt = {
                 <div class="rounded-lg bg-white p-4 shadow-sm sm:p-6">
                     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                            <h3 class="text-base font-semibold text-gray-900">
+                            <h2 class="text-base font-semibold text-gray-900">
                                 Data Customer
-                            </h3>
+                            </h2>
                             <p class="text-sm text-gray-500">
-                                Menampilkan {{ customers.from }}–{{ customers.to }} dari {{ customers.total }} customer
+                                {{ rangeLabel }}
                             </p>
                         </div>
 
-                        <input
-                            v-model="search"
-                            type="search"
-                            placeholder="Cari nama, kota, negara…"
-                            class="w-full rounded-md border-gray-300 shadow-sm sm:w-72"
-                            @input="onSearchInput"
-                        />
+                        <div class="relative w-full sm:w-72">
+                            <input
+                                v-model="search"
+                                type="search"
+                                placeholder="Cari nama, kota, negara…"
+                                aria-label="Cari customer"
+                                class="w-full rounded-md border-gray-300 pr-9 shadow-sm"
+                                @input="onSearchInput"
+                            />
+                            <button
+                                v-if="search"
+                                type="button"
+                                aria-label="Hapus pencarian"
+                                class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600"
+                                @click="clearSearch"
+                            >
+                                <svg
+                                    class="h-4 w-4"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    viewBox="0 0 20 20"
+                                    fill="currentColor"
+                                >
+                                    <path
+                                        fill-rule="evenodd"
+                                        d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                                        clip-rule="evenodd"
+                                    />
+                                </svg>
+                            </button>
+                        </div>
                     </div>
 
                     <DataTable :value="customers.data" :pt="dtPt">
@@ -117,7 +172,7 @@ const dtPt = {
                                 </span>
                             </template>
                         </Column>
-                        <Column field="customerName" header="Nama" sortable>
+                        <Column field="customerName" header="Nama">
                             <template #body="{ data }">
                                 <span class="font-medium text-gray-900">
                                     {{ data.customerName }}
@@ -149,27 +204,23 @@ const dtPt = {
                         class="mt-4 flex flex-wrap items-center justify-end gap-1"
                         aria-label="Pagination"
                     >
-                        <template v-for="(link, index) in customers.links" :key="index">
-                            <component
-                                :is="link.url ? Link : 'span'"
-                                v-if="link.url"
-                                :href="link.url"
-                                preserve-scroll
-                                class="rounded-md px-3 py-1.5 text-sm"
-                                :class="
-                                    link.active
-                                        ? 'bg-indigo-600 font-medium text-white'
-                                        : 'text-gray-600 hover:bg-gray-100'
-                                "
-                            >
-                                <span v-html="link.label"></span>
-                            </component>
-                            <span
-                                v-else
-                                class="rounded-md px-3 py-1.5 text-sm text-gray-400"
-                                v-html="link.label"
-                            ></span>
-                        </template>
+                        <component
+                            :is="link.url ? Link : 'span'"
+                            v-for="(link, index) in customers.links"
+                            :key="index"
+                            :href="link.url || undefined"
+                            preserve-scroll
+                            class="rounded-md px-3 py-1.5 text-sm"
+                            :class="
+                                link.active
+                                    ? 'bg-gray-900 font-medium text-white'
+                                    : link.url
+                                        ? 'text-gray-600 hover:bg-gray-100'
+                                        : 'cursor-default text-gray-300'
+                            "
+                        >
+                            {{ link.url ? decodeLabel(link.label) : link.label }}
+                        </component>
                     </nav>
                 </div>
             </div>
