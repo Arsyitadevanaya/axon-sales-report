@@ -250,10 +250,25 @@ deploy-dev:
 # SIGUSR2 = reload graceful: permintaan yang sedang berjalan diselesaikan,
 # worker baru mulai dari cache kosong. Dipakai, bukan `restart php`, karena
 # restart akan menjalankan ulang entrypoint (migrate + seed) tanpa perlu.
+#
+# Sinyal dikirim dari HOST lewat `docker kill --signal`, bukan lewat
+# `docker compose exec`. Alasannya: `exec` menyalakan shell di dalam
+# container sebagai anak dari PID 1 (php-fpm). Saat SIGUSR2 memicu reload,
+# php-fpm mengakhiri seluruh child-nya, termasuk shell pengirimnya. Exec itu
+# lalu keluar non-zero, sempat memicu fallback `restart php`, dan php ikut
+# mati saat health-dev sedang memeriksa. Hasilnya deploy gagal.
+# `docker kill` tidak menyalakan proses apa pun di dalam container.
 reload-php:
 	@echo "[==> ] Reload php-fpm (buang cache manifest Vite)"
-	@$(DEV_COMPOSE) exec -T --user root php sh -c 'kill -USR2 1' \
-		|| { echo "       SIGUSR2 gagal, fallback ke restart php"; $(DEV_COMPOSE) restart php; }
+	@cid=$$($(DEV_COMPOSE) ps -q php); \
+	if [ -z "$$cid" ]; then \
+		echo "       container php belum jalan, reload dilewati"; \
+	elif docker kill --signal USR2 "$$cid" >/dev/null 2>&1; then \
+		echo "       SIGUSR2 terkirim ke php-fpm"; \
+	else \
+		echo "       SIGUSR2 gagal, fallback ke restart php"; \
+		$(DEV_COMPOSE) restart php; \
+	fi
 
 # Cek dua hal, bukan satu:
 #   - /up        -> PHP-FPM + nginx sudah melayani
