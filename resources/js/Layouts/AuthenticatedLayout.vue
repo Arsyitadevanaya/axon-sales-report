@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import Sidebar from '@/Components/Sidebar.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
@@ -13,6 +14,9 @@ const showingNavigationDropdown = ref(false);
 <template>
     <div>
         <div class="min-h-screen bg-gray-100">
+            <Sidebar />
+
+            <div class="ml-64">
             <nav
                 class="border-b border-gray-100 bg-white"
             >
@@ -198,4 +202,5 @@ const showingNavigationDropdown = ref(false);
             </main>
         </div>
     </div>
+</div>
 </template>
