@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\OrderTrendsController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +20,10 @@ Route::get('/', function () {
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
+
+Route::get('/order-trends', [OrderTrendsController::class, 'index'])
+    ->middleware(['auth', 'verified'])
+    ->name('order-trends');
 
 Route::middleware('auth')->group(function () {
     Route::get('/customers', [CustomerController::class, 'index'])

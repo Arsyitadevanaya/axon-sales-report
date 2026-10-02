@@ -95,4 +95,34 @@ class QueryService
         ->toArray();
     }
 
+    public function orderTrend(): array
+    {
+    return DB::table('orders')
+        ->selectRaw("DATE_FORMAT(orderDate, '%Y-%m') AS month")
+        ->selectRaw('COUNT(*) AS total_orders')
+        ->groupByRaw("DATE_FORMAT(orderDate, '%Y-%m')")
+        ->orderBy('month')
+        ->get()
+        ->map(fn ($item) => [
+            'month' => $item->month,
+            'total_orders' => (int) $item->total_orders,
+        ])
+        ->toArray();
+    }
+
+    public function orderStatus(): array
+    {
+    return DB::table('orders')
+        ->select('status')
+        ->selectRaw('COUNT(*) AS total')
+        ->groupBy('status')
+        ->orderByDesc('total')
+        ->get()
+        ->map(fn ($item) => [
+            'status' => $item->status,
+            'total' => (int) $item->total,
+        ])
+        ->toArray();
+    }
+
 }
