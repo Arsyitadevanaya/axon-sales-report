@@ -79,4 +79,20 @@ class QueryService
             'avg_order_value' => $totalOrders > 0 ? round($totalRevenue / $totalOrders, 2) : 0.0,
         ];
     }
+
+    public function salesTrend(): array{
+        return DB::table('orders')
+        ->join('orderdetails', 'orders.orderNumber', '=', 'orderdetails.orderNumber')
+        ->selectRaw("DATE_FORMAT(orders.orderDate, '%Y-%m') AS month")
+        ->selectRaw('SUM(orderdetails.quantityOrdered * orderdetails.priceEach) AS revenue')
+        ->groupByRaw("DATE_FORMAT(orders.orderDate, '%Y-%m')")
+        ->orderBy('month')
+        ->get()
+        ->map(fn ($item) => [
+            'month' => $item->month,
+            'revenue' => round((float) $item->revenue, 2),
+        ])
+        ->toArray();
+    }
+
 }
