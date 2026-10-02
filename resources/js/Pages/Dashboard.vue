@@ -13,6 +13,14 @@ const props = defineProps({
         type: Array,
         required: true,
     },
+    orderStatus: {
+        type: Array,
+        required: true,
+    },
+    topProducts: {
+        type: Array,
+        required: true,
+    },
 });
 
 const chartData = computed(() => ({
@@ -23,6 +31,15 @@ const chartData = computed(() => ({
             data: props.salesTrend.map((item) => item.revenue),
             fill: false,
             tension: 0.4,
+        },
+    ],
+}));
+
+const orderStatusChartData = computed(() => ({
+    labels: props.orderStatus.map((item) => item.status),
+    datasets: [
+        {
+            data: props.orderStatus.map((item) => item.total),
         },
     ],
 }));
@@ -41,6 +58,16 @@ const chartOptions = {
             ticks: {
                 callback: (value) => `$${Number(value).toLocaleString()}`,
             },
+        },
+    },
+};
+
+const orderStatusChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+        legend: {
+            position: 'bottom',
         },
     },
 };
@@ -95,7 +122,7 @@ const chartOptions = {
                 <div class="mt-6 rounded-xl bg-white p-5 shadow-sm">
                     <div class="mb-4">
                         <h2 class="text-lg font-semibold text-gray-900">
-                            Sales Trend
+                            Monthly Revenue Trend
                         </h2>
                         <p class="text-sm text-gray-500">
                             Revenue penjualan per bulan.
@@ -103,12 +130,72 @@ const chartOptions = {
                     </div>
 
                     <div class="h-80">
-                        <Chart
-                            type="line"
-                            :data="chartData"
-                            :options="chartOptions"
-                            class="h-full"
-                        />
+                        <Chart type="line" :data="chartData" :options="chartOptions" class="h-full" />
+                    </div>
+                    <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                        <!-- Order Status -->
+                        <div class="rounded-xl bg-white p-5 shadow-sm">
+                            <div class="mb-4">
+                                <h2 class="text-lg font-semibold text-gray-900">
+                                    Order Status
+                                </h2>
+                                <p class="text-sm text-gray-500">
+                                    Distribusi status pesanan.
+                                </p>
+                            </div>
+
+                            <div class="h-80">
+                                <Chart type="doughnut" :data="orderStatusChartData" :options="orderStatusChartOptions"
+                                    class="h-full" />
+                            </div>
+                        </div>
+
+                        <!-- Top Products -->
+                        <div class="rounded-xl bg-white p-5 shadow-sm">
+                            <div class="mb-4">
+                                <h2 class="text-lg font-semibold text-gray-900">
+                                    Top Products
+                                </h2>
+                                <p class="text-sm text-gray-500">
+                                    Produk dengan revenue tertinggi.
+                                </p>
+                            </div>
+
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-sm">
+                                    <thead>
+                                        <tr class="border-b text-gray-500">
+                                            <th class="px-3 py-3 font-medium">
+                                                Product
+                                            </th>
+                                            <th class="px-3 py-3 font-medium">
+                                                Qty
+                                            </th>
+                                            <th class="px-3 py-3 font-medium">
+                                                Revenue
+                                            </th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        <tr v-for="product in topProducts" :key="product.product_name"
+                                            class="border-b last:border-b-0">
+                                            <td class="px-3 py-3 font-medium text-gray-900">
+                                                {{ product.product_name }}
+                                            </td>
+
+                                            <td class="px-3 py-3 text-gray-600">
+                                                {{ product.total_quantity }}
+                                            </td>
+
+                                            <td class="px-3 py-3 text-gray-600">
+                                                ${{ Number(product.revenue).toLocaleString() }}
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

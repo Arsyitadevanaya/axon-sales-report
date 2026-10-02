@@ -16,6 +16,8 @@ class DashboardController extends Controller
         return Inertia::render('Dashboard', [
             'kpis' => $this->query->kpis(),
             'salesTrend' => $this->query->salesTrend(),
+            'orderStatus' => $this->query->orderStatus(),
+            'topProducts' => $this->query->topProducts(),
         ]);
     }
 }

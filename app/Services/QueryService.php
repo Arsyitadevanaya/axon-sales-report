@@ -125,6 +125,32 @@ class QueryService
             ->toArray();
     }
 
+    public function topProducts(): array
+    {
+        return DB::table('orderdetails')
+            ->join(
+                'products',
+                'orderdetails.productCode',
+                '=',
+                'products.productCode'
+            )
+            ->select(
+                'products.productName'
+            )
+            ->selectRaw('SUM(orderdetails.quantityOrdered) AS total_quantity')
+            ->selectRaw('SUM(orderdetails.quantityOrdered * orderdetails.priceEach) AS revenue')
+            ->groupBy('products.productCode', 'products.productName')
+            ->orderByDesc('revenue')
+            ->limit(5)
+            ->get()
+            ->map(fn ($item) => [
+                'product_name' => $item->productName,
+                'total_quantity' => (int) $item->total_quantity,
+                'revenue' => (float) $item->revenue,
+            ])
+            ->toArray();
+    }
+
     public function paymentKpis(): array
     {
         $totalPayments = (int) DB::table('payments')->count();
@@ -220,4 +246,76 @@ class QueryService
             ])
             ->toArray();
         }
+
+    public function orderDetail(int $orderNumber): ?array
+        {
+    $order = DB::table('orders')
+        ->join(
+            'customers',
+            'orders.customerNumber',
+            '=',
+            'customers.customerNumber'
+        )
+        ->where('orders.orderNumber', $orderNumber)
+        ->select(
+            'orders.orderNumber',
+            'orders.orderDate',
+            'orders.requiredDate',
+            'orders.shippedDate',
+            'orders.status',
+            'orders.comments',
+            'customers.customerName'
+        )
+        ->first();
+
+    if (!$order) {
+        return null;
+    }
+
+    $items = DB::table('orderdetails')
+        ->join(
+            'products',
+            'orderdetails.productCode',
+            '=',
+            'products.productCode'
+        )
+        ->where('orderdetails.orderNumber', $orderNumber)
+        ->select(
+            'orderdetails.productCode',
+            'products.productName',
+            'orderdetails.quantityOrdered',
+            'orderdetails.priceEach',
+            'orderdetails.orderLineNumber'
+        )
+        ->orderBy('orderdetails.orderLineNumber')
+        ->get()
+        ->map(fn ($item) => [
+            'product_code' => $item->productCode,
+            'product_name' => $item->productName,
+            'quantity_ordered' => (int) $item->quantityOrdered,
+            'price_each' => (float) $item->priceEach,
+            'subtotal' => round(
+                (int) $item->quantityOrdered * (float) $item->priceEach,
+                2
+            ),
+        ])
+        ->toArray();
+
+    return [
+        'order' => [
+            'order_number' => $order->orderNumber,
+            'order_date' => $order->orderDate,
+            'required_date' => $order->requiredDate,
+            'shipped_date' => $order->shippedDate,
+            'status' => $order->status,
+            'comments' => $order->comments,
+            'customer_name' => $order->customerName,
+        ],
+        'items' => $items,
+        'total_amount' => round(
+            collect($items)->sum('subtotal'),
+            2
+        ),
+    ];
+}
 }
