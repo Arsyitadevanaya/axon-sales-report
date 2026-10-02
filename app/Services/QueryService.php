@@ -171,4 +171,53 @@ class QueryService
             ->toArray();
     }
 
+    public function fulfillmentKpis(): array
+        {
+        $totalOrders = (int) DB::table('orders')->count();
+
+        $shippedOrders = (int) DB::table('orders')
+            ->where('status', 'Shipped')
+            ->count();
+
+        $pendingShipment = (int) DB::table('orders')
+            ->whereNull('shippedDate')
+            ->count();
+
+        return [
+            'total_orders' => $totalOrders,
+            'shipped_orders' => $shippedOrders,
+            'pending_shipment' => $pendingShipment,
+        ];
+    }
+
+    public function fulfillmentStatus(): array
+        {
+        return DB::table('orders')
+            ->select('status')
+            ->selectRaw('COUNT(*) AS total')
+            ->groupBy('status')
+            ->orderByDesc('total')
+            ->get()
+            ->map(fn ($item) => [
+                'status' => $item->status,
+                'total' => (int) $item->total,
+            ])
+            ->toArray();
+        }
+
+    public function shipmentTrend(): array
+        {
+        return DB::table('orders')
+            ->whereNotNull('shippedDate')
+            ->selectRaw("DATE_FORMAT(shippedDate, '%Y-%m') AS month")
+            ->selectRaw('COUNT(*) AS total_shipments')
+            ->groupByRaw("DATE_FORMAT(shippedDate, '%Y-%m')")
+            ->orderBy('month')
+            ->get()
+            ->map(fn ($item) => [
+                'month' => $item->month,
+                'total_shipments' => (int) $item->total_shipments,
+            ])
+            ->toArray();
+        }
 }
