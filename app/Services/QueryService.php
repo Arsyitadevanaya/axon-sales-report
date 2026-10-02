@@ -97,32 +97,78 @@ class QueryService
 
     public function orderTrend(): array
     {
-    return DB::table('orders')
-        ->selectRaw("DATE_FORMAT(orderDate, '%Y-%m') AS month")
-        ->selectRaw('COUNT(*) AS total_orders')
-        ->groupByRaw("DATE_FORMAT(orderDate, '%Y-%m')")
-        ->orderBy('month')
-        ->get()
-        ->map(fn ($item) => [
-            'month' => $item->month,
-            'total_orders' => (int) $item->total_orders,
-        ])
-        ->toArray();
+        return DB::table('orders')
+            ->selectRaw("DATE_FORMAT(orderDate, '%Y-%m') AS month")
+            ->selectRaw('COUNT(*) AS total_orders')
+            ->groupByRaw("DATE_FORMAT(orderDate, '%Y-%m')")
+            ->orderBy('month')
+            ->get()
+            ->map(fn ($item) => [
+                'month' => $item->month,
+                'total_orders' => (int) $item->total_orders,
+            ])
+            ->toArray();
     }
 
     public function orderStatus(): array
     {
-    return DB::table('orders')
-        ->select('status')
-        ->selectRaw('COUNT(*) AS total')
-        ->groupBy('status')
-        ->orderByDesc('total')
-        ->get()
-        ->map(fn ($item) => [
-            'status' => $item->status,
-            'total' => (int) $item->total,
-        ])
-        ->toArray();
+        return DB::table('orders')
+            ->select('status')
+            ->selectRaw('COUNT(*) AS total')
+            ->groupBy('status')
+            ->orderByDesc('total')
+            ->get()
+            ->map(fn ($item) => [
+                'status' => $item->status,
+                'total' => (int) $item->total,
+            ])
+            ->toArray();
+    }
+
+    public function paymentKpis(): array
+    {
+        $totalPayments = (int) DB::table('payments')->count();
+
+        $totalAmount = (float) DB::table('payments')
+            ->sum('amount');
+
+        return [
+            'total_payments' => $totalPayments,
+            'total_amount' => round($totalAmount, 2),
+            'average_payment' => $totalPayments > 0
+                ? round($totalAmount / $totalPayments, 2)
+                : 0.0,
+        ];
+    }
+
+    public function paymentTrend(): array
+    {
+        return DB::table('payments')
+            ->selectRaw("DATE_FORMAT(paymentDate, '%Y-%m') AS month")
+            ->selectRaw('SUM(amount) AS total_amount')
+            ->groupByRaw("DATE_FORMAT(paymentDate, '%Y-%m')")
+            ->orderBy('month')
+            ->get()
+            ->map(fn ($item) => [
+                'month' => $item->month,
+                'total_amount' => round((float) $item->total_amount, 2),
+            ])
+            ->toArray();
+    }
+
+    public function paymentTransactionsTrend(): array
+    {
+        return DB::table('payments')
+            ->selectRaw("DATE_FORMAT(paymentDate, '%Y-%m') AS month")
+            ->selectRaw('COUNT(*) AS total_transactions')
+            ->groupByRaw("DATE_FORMAT(paymentDate, '%Y-%m')")
+            ->orderBy('month')
+            ->get()
+            ->map(fn ($item) => [
+                'month' => $item->month,
+                'total_transactions' => (int) $item->total_transactions,
+            ])
+            ->toArray();
     }
 
 }
