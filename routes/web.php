@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\OrderTrendsController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\FulfillmentController;
+use App\Http\Controllers\OrderDetailsController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +35,13 @@ Route::get('/payments', [PaymentController::class, 'index'])
 Route::get('/fulfillment', [FulfillmentController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('fulfillment.index');
+
+    Route::middleware(['auth', 'verified'])->group(function () {
+    // route lainnya...
+
+    Route::get('/order-details', [OrderDetailsController::class, 'index'])
+        ->name('order-details.index');
+});
 
 Route::middleware('auth')->group(function () {
     Route::get('/customers', [CustomerController::class, 'index'])

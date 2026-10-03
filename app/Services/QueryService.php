@@ -318,4 +318,63 @@ class QueryService
         ),
     ];
 }
+        public function orderDetails(): array
+    {
+        return DB::table('orders')
+            ->join(
+                'customers',
+                'orders.customerNumber',
+                '=',
+                'customers.customerNumber'
+            )
+            ->select(
+                'orders.orderNumber',
+                'orders.orderDate',
+                'orders.requiredDate',
+                'orders.shippedDate',
+                'orders.status',
+                'customers.customerName'
+            )
+            ->orderByDesc('orders.orderDate')
+            ->get()
+            ->map(function ($order) {
+                $items = DB::table('orderdetails')
+                    ->join(
+                        'products',
+                        'orderdetails.productCode',
+                        '=',
+                        'products.productCode'
+                    )
+                    ->where('orderdetails.orderNumber', $order->orderNumber)
+                    ->select(
+                        'products.productName',
+                        'orderdetails.quantityOrdered',
+                        'orderdetails.priceEach'
+                    )
+                    ->get()
+                    ->map(fn ($item) => [
+                        'product_name' => $item->productName,
+                        'quantity' => (int) $item->quantityOrdered,
+                        'price' => (float) $item->priceEach,
+                        'subtotal' => (float) (
+                            $item->quantityOrdered * $item->priceEach
+                        ),
+                    ])
+                    ->toArray();
+
+                return [
+                    'order_number' => (int) $order->orderNumber,
+                    'order_date' => $order->orderDate,
+                    'required_date' => $order->requiredDate,
+                    'shipped_date' => $order->shippedDate,
+                    'status' => $order->status,
+                    'customer_name' => $order->customerName,
+                    'items' => $items,
+                    'total_amount' => array_sum(
+                        array_column($items, 'subtotal')
+                    ),
+                ];
+            })
+            ->toArray();
+    }
 }
