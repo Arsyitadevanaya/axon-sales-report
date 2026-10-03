@@ -10,8 +10,8 @@ const menuItems = [
     { label: 'Payment', route: 'payment.index', icon: 'wallet' },
     { label: 'Sales Rep', route: 'sales-rep.index', icon: 'badge' },
     { label: 'Vendor', route: 'vendor.index', icon: 'building' },
-    { label: 'Order Fulfillment', route: 'order-fulfillment.index', icon: 'truck' },
-    { label: 'Order Details', route: 'order-details.index', icon: 'box' },
+    { label: 'Order Fulfillment', route: 'fulfillment.index', icon: 'truck' },
+    { label: 'Order Details', route: 'order-details.index', icon: 'document' },
     { label: 'Inventory / Unsold', route: 'inventory.index', icon: 'archive' },
 ];
 
