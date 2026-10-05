@@ -1,26 +1,3 @@
-# =============================================================================
-#  Axon Sales Dashboard — Docker Compose untuk DEVELOPMENT
-#
-#  Service:
-#    mysql   MySQL 8, dataset classicmodels diimpor otomatis saat initdb
-#    php     PHP 8.2 FPM (HMR: bind mount source + volume vendor)
-#    web     Nginx, aplikasi di http://localhost:8000
-#    queue   Queue worker (queue connection = database)
-#    node    Build aset frontend sekali, lalu selesai (tidak ada dev server)
-#
-#  Prasyarat: .env sudah ada (copy .env.example .env) supaya APP_KEY ikut
-#  terbawa ke dalam container.
-#
-#  Pakai:  docker compose up -d --build
-#  Masuk:  docker compose exec php bash
-#  Log:    docker compose logs -f php
-#  Reset:  docker compose down -v        (menghapus database + vendor)
-#
-#  Catatan: DB_* di bawah memakai nama variabel sendiri (APP_DB_*, MYSQL_*)
-#  supaya tidak bentrok dengan DB_* milik MySQL lokal yang jalan di host.
-#  Semua bisa ditimpa dari .env.
-# =============================================================================
-
 name: axon-sales-report
 
 x-app-env: &app-env
@@ -38,20 +15,11 @@ x-app-env: &app-env
   QUEUE_CONNECTION: database
 
 x-app-volumes: &app-volumes
-  # :cached hanya berpengaruh di Docker Desktop (macOS/Windows), harmless di
-  # Linux. named volume dipakai untuk vendor & node_modules: ribuan file di
-  # bind mount Windows/Linux sangat lambat, dan isi volume otomatis diambil
-  # dari image saat pertama kali dipakai.
   - .:/var/www/html:cached
   - vendor:/var/www/html/vendor
   - node_modules:/var/www/html/node_modules
 
 services:
-  # ---------------------------------------------------------------------------
-  #  MySQL — dataset classicmodels (3.864 baris) diimpor sekali, saat volume
-  #  mysql-data pertama kali dibuat. Di dalam dump ada `USE classicmodels`,
-  #  jadi aman dipetakan ke database mana pun.
-  # ---------------------------------------------------------------------------
   mysql:
     image: mysql:8.0
     restart: unless-stopped
@@ -63,23 +31,17 @@ services:
       MYSQL_ROOT_HOST: "%"
       MYSQL_DATABASE: ${APP_DB_DATABASE:-classicmodels}
     ports:
-      # 3307 di host supaya tidak bentrok dengan MySQL lokal di 3306.
-      - "${APP_DB_PORT_HOST:-3307}:3306"
+      - "127.0.0.1:${APP_DB_PORT_HOST:-3307}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
       - ./source/axon_sales_mysql.sql:/docker-entrypoint-initdb.d/10-classicmodels.sql:ro
     healthcheck:
-      # $$MYSQL_ROOT_PASSWORD di-expand oleh shell DI DALAM container, jadi
-      # password tidak ikut tersimpan di compose config.
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
       timeout: 5s
       retries: 40
       start_period: 30s
 
-  # ---------------------------------------------------------------------------
-  #  PHP-FPM — aplikasi. Source di-bind mount, dependency di volume.
-  # ---------------------------------------------------------------------------
   php:
     build:
       context: .
@@ -93,29 +55,19 @@ services:
       - .env
     environment:
       <<: *app-env
-      # Entry point: tunggu DB -> migrate -> seed -> jalankan CMD.
       AUTO_MIGRATE: "true"
       AUTO_SEED: "true"
     volumes: *app-volumes
     working_dir: /var/www/html
-    # uid/gid host supaya file yang dibuat (log, cache view, hasil artisan
-    # make) tidak menjadi milik root. Di Windows nilai ini diabaikan.
     user: "${DOCKER_UID:-1000}:${DOCKER_GID:-1000}"
     command: ["php-fpm", "-F"]
     healthcheck:
-      # Entry point melakukan migrate+seed DI ATAS start php-fpm, dan di run
-      # pertama migration konversi dataset bisa lama. Jendela harus lebih besar
-      # dari start_period+retries, kalau tidak container dicap unhealthy saat
-      # FPM belum sempat menyala (depends_on: service_healthy di web menolak).
       test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
       interval: 10s
       timeout: 5s
       retries: 6
       start_period: 120s
 
-  # ---------------------------------------------------------------------------
-  #  Nginx — service yang diekspos ke host (proxy ke PHP-FPM).
-  # ---------------------------------------------------------------------------
   web:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -128,10 +80,8 @@ services:
       node:
         condition: service_completed_successfully
     ports:
-      - "${APP_PORT_HOST:-8000}:80"
+      - "127.0.0.1:${APP_PORT_HOST:-8000}:80"
     volumes:
-      # :ro — Nginx hanya membaca. public/hot ditulis container node, dan
-      # keduanya melihat direktori public yang sama lewat bind mount.
       - ./public:/var/www/html/public:ro
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     healthcheck:
@@ -141,10 +91,6 @@ services:
       retries: 5
       start_period: 15s
 
-  # ---------------------------------------------------------------------------
-  #  Queue worker — memakai koneksi database yang sama dengan web, karena
-  #  QUEUE_CONNECTION=database.
-  # ---------------------------------------------------------------------------
   queue:
     image: axon-sales-report:dev
     restart: unless-stopped
@@ -173,25 +119,13 @@ services:
       - --timeout=120
       - --verbose
 
-  # ---------------------------------------------------------------------------
-  #  Build aset frontend — sekali jalan, lalu container selesai.
-  #
-#  Tidak ada `ports` di sini. Vite tidak lagi jadi dev server, jadi tidak
-  #  ada yang perlu diakses dari luar, dan tidak ada lagi sertifikat yang
-  #  harus dipegangnya. TLS sepenuhnya urusan nginx host + certbot.
-  #
-  #  Tidak ada `restart:` juga. Container ini memang tugas sekali jalan;
-  #  dengan `unless-stopped` dia akan build ulang tanpa henti.
-  # ---------------------------------------------------------------------------
   node:
     image: node:22-alpine
     working_dir: /var/www/html
     volumes:
       - .:/var/www/html:cached
       - node_modules:/var/www/html/node_modules
-    # Volume node_modules bisa terisi sebagian dari deploy yang gagal lalu
-    # terlewat ketahuan, jadi bukan cek folder tapi cek biner vite-nya.
-    # npm install idempotent: tidak merusak isi volume yang sudah lengkap.
+      
     command: sh /var/www/html/docker/node-entrypoint.sh
 
 volumes:
