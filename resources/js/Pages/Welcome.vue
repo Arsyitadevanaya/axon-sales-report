@@ -36,12 +36,6 @@ defineProps({
                     Log in
                 </Link>
             </div>
-
-            <p
-                class="mt-10 text-center text-xs text-gray-400"
-            >
-                Pendaftaran tertutup. Akun dibuat oleh administrator.
-            </p>
         </div>
     </div>
 </template>
