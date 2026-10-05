@@ -1,16 +1,24 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router, useRemember } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
+import Chart from 'primevue/chart';
 
 const props = defineProps({
     vendors: { type: [Array, Object], default: () => [] },
     products: { type: [Array, Object], default: () => [] },
+    topVendors: { type: Array, default: () => [] },
+    filters: { type: Object, default: () => ({}) },
     kpis: { type: Object, default: () => ({}) },
 });
 const search = ref('');
+const sortState = useRemember({ field: null, order: 1 }, 'vendors.table.sort');
+if (props.filters.sort) {
+    sortState.field = props.filters.sort;
+    sortState.order = props.filters.direction === 'desc' ? -1 : 1;
+}
 const rows = computed(() => {
     const source = props.vendors?.data ?? props.vendors;
     if (Array.isArray(source) && source.length) return source;
@@ -41,6 +49,65 @@ const decodeLabel = (label) => {
     element.innerHTML = label;
     return element.value;
 };
+const tablePt = {
+    table: { class: 'w-full border-collapse text-sm' },
+    thead: { class: 'bg-gray-50' },
+    headerRow: { class: 'border-b border-gray-200' },
+    headerCell: { class: 'whitespace-nowrap px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-gray-500' },
+    bodyRow: { class: 'border-b border-gray-100 transition-colors hover:bg-gray-50' },
+    bodyCell: { class: 'px-5 py-4 align-middle text-gray-700' },
+    emptyMessage: { class: 'px-5 py-10 text-center text-sm text-gray-400' },
+};
+const topVendorRows = computed(() => props.topVendors.slice(0, 10));
+const vendorChartData = computed(() => ({
+    labels: topVendorRows.value.map((item) => item.vendor),
+    datasets: [
+        {
+            label: 'Revenue',
+            data: topVendorRows.value.map((item) => numberValue(item.total_revenue)),
+            backgroundColor: '#111827',
+            borderRadius: 5,
+        },
+    ],
+}));
+const vendorChartOptions = {
+    maintainAspectRatio: false,
+    indexAxis: 'y',
+    plugins: {
+        legend: { display: false },
+        tooltip: {
+            callbacks: {
+                label: (context) => formatCurrency(context.raw),
+            },
+        },
+    },
+    scales: {
+        y: { ticks: { autoSkip: false } },
+        x: {
+            beginAtZero: true,
+            ticks: { callback: (value) => formatCurrency(value) },
+        },
+    },
+};
+const formatCurrency = (value) => new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 0,
+}).format(numberValue(value));
+const rememberSort = (event) => {
+    sortState.field = event.sortField;
+    sortState.order = event.sortOrder;
+
+    router.get(
+        route('vendor'),
+        {
+            search: search.value || undefined,
+            sort: event.sortField,
+            direction: event.sortOrder === -1 ? 'desc' : 'asc',
+        },
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
+};
 </script>
 
 <template>
@@ -58,18 +125,40 @@ const decodeLabel = (label) => {
                         <p class="mt-1 text-2xl font-bold text-gray-900">{{ formatNumber(card.value) }}</p>
                     </div>
                 </div>
+                <div class="rounded-lg bg-white p-5 shadow-sm">
+                    <div class="mb-4">
+                        <h2 class="text-base font-semibold text-gray-900">Top 10 Vendors by Revenue</h2>
+                        <p class="text-sm text-gray-500">Vendor dengan kontribusi revenue terbesar.</p>
+                    </div>
+                    <div v-if="topVendorRows.length" class="h-80">
+                        <Chart type="bar" :data="vendorChartData" :options="vendorChartOptions" class="h-full w-full" />
+                    </div>
+                    <div v-else class="flex h-80 items-center justify-center text-sm text-gray-400">
+                        Belum ada data vendor.
+                    </div>
+                </div>
                 <div class="rounded-lg bg-white p-4 shadow-sm sm:p-6">
                     <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                         <div><h2 class="text-base font-semibold text-gray-900">Vendors</h2><p class="text-sm text-gray-500">Ringkasan produk dari setiap vendor.</p></div>
                         <input v-model="search" type="search" placeholder="Cari vendor..." class="w-full rounded-md border-gray-300 shadow-sm sm:w-72" aria-label="Cari vendor" />
                     </div>
                     <div class="overflow-x-auto rounded-lg border border-gray-100">
-                    <DataTable :value="filteredRows" striped-rows responsive-layout="scroll" class="min-w-[680px]">
+                    <DataTable
+                        :value="filteredRows"
+                        striped-rows
+                        responsive-layout="scroll"
+                        lazy
+                        :sort-field="sortState.field"
+                        :sort-order="sortState.order"
+                        :pt="tablePt"
+                        class="min-w-[680px]"
+                        @sort="rememberSort"
+                    >
                         <template #empty><div class="py-8 text-center text-sm text-gray-400">Tidak ada vendor yang cocok.</div></template>
-                        <Column header="Vendor"><template #body="{ data }"><span class="font-medium text-gray-900">{{ data.vendor ?? data.productVendor ?? data.product_vendor ?? '-' }}</span></template></Column>
-                        <Column header="Products"><template #body="{ data }">{{ formatNumber(data.products_count ?? data.product_count) }}</template></Column>
-                        <Column header="Units In Stock"><template #body="{ data }">{{ formatNumber(data.total_stock ?? data.quantityInStock) }}</template></Column>
-                        <Column header="Revenue"><template #body="{ data }">{{ data.total_revenue ? formatNumber(data.total_revenue) : '-' }}</template></Column>
+                        <Column field="vendor" header="Vendor"><template #body="{ data }"><span class="font-medium text-gray-900">{{ data.vendor ?? data.productVendor ?? data.product_vendor ?? '-' }}</span></template></Column>
+                        <Column field="products_count" header="Products" sortable header-class="text-right" body-class="text-right tabular-nums"><template #body="{ data }">{{ formatNumber(data.products_count ?? data.product_count) }}</template></Column>
+                        <Column field="total_stock" header="Units In Stock" sortable header-class="text-right" body-class="text-right tabular-nums"><template #body="{ data }">{{ formatNumber(data.total_stock ?? data.quantityInStock) }}</template></Column>
+                        <Column field="total_revenue" header="Revenue" sortable header-class="text-right" body-class="text-right tabular-nums"><template #body="{ data }">{{ data.total_revenue ? formatCurrency(data.total_revenue) : '-' }}</template></Column>
                     </DataTable>
                     </div>
                     <nav v-if="pagination?.last_page > 1" class="mt-5 flex flex-wrap items-center justify-between gap-3" aria-label="Vendors pagination">

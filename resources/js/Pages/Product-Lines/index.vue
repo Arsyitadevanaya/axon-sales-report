@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router, useRemember } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
@@ -8,10 +8,19 @@ import Column from 'primevue/column';
 const props = defineProps({
     productLines: { type: [Array, Object], default: () => [] },
     product_lines: { type: [Array, Object], default: () => [] },
+    filters: { type: Object, default: () => ({}) },
     kpis: { type: Object, default: () => ({}) },
 });
 
 const search = ref('');
+const sortState = useRemember(
+    { field: null, order: 1 },
+    'product-lines.table.sort',
+);
+if (props.filters.sort) {
+    sortState.field = props.filters.sort;
+    sortState.order = props.filters.direction === 'desc' ? -1 : 1;
+}
 const rows = computed(() => {
     const source = props.productLines?.data ?? props.productLines;
     const fallback = props.product_lines?.data ?? props.product_lines;
@@ -38,6 +47,33 @@ const decodeLabel = (label) => {
     const element = document.createElement('textarea');
     element.innerHTML = label;
     return element.value;
+};
+const tablePt = {
+    table: { class: 'w-full border-collapse text-sm' },
+    thead: { class: 'bg-gray-50' },
+    headerRow: { class: 'border-b border-gray-200' },
+    headerCell: { class: 'whitespace-nowrap px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-gray-500' },
+    bodyRow: { class: 'border-b border-gray-100 transition-colors hover:bg-gray-50' },
+    bodyCell: { class: 'px-5 py-4 align-middle text-gray-700' },
+    emptyMessage: { class: 'px-5 py-10 text-center text-sm text-gray-400' },
+};
+const rememberSort = (event) => {
+    sortState.field = event.sortField;
+    sortState.order = event.sortOrder;
+
+    router.get(
+        route('product-line'),
+        {
+            search: search.value || undefined,
+            sort: event.sortField,
+            direction: event.sortOrder === -1 ? 'desc' : 'asc',
+        },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        },
+    );
 };
 </script>
 
@@ -66,18 +102,42 @@ const decodeLabel = (label) => {
                             class="w-full rounded-md border-gray-300 shadow-sm sm:w-72" aria-label="Cari product line" />
                     </div>
                     <div class="overflow-x-auto rounded-lg border border-gray-100">
-                    <DataTable :value="filteredRows" striped-rows responsive-layout="scroll" class="min-w-[760px]">
+                    <DataTable
+                        :value="filteredRows"
+                        striped-rows
+                        responsive-layout="scroll"
+                        lazy
+                        :sort-field="sortState.field"
+                        :sort-order="sortState.order"
+                        :pt="tablePt"
+                        class="min-w-[760px]"
+                        @sort="rememberSort"
+                    >
                         <template #empty><div class="py-8 text-center text-sm text-gray-400">Tidak ada product line yang cocok.</div></template>
                         <Column header="Product Line">
                             <template #body="{ data }"><span class="font-medium text-gray-900">{{ data.productLine ?? data.product_line ?? '-' }}</span></template>
                         </Column>
-                        <Column header="Description">
-                            <template #body="{ data }">{{ data.textDescription ?? data.description ?? '-' }}</template>
+                        <Column header="Description" body-class="max-w-xl whitespace-normal leading-relaxed">
+                            <template #body="{ data }">
+                                <span class="line-clamp-2 text-gray-600">{{ data.textDescription ?? data.description ?? '-' }}</span>
+                            </template>
                         </Column>
-                        <Column header="Products">
+                        <Column
+                            field="products_count"
+                            header="Products"
+                            sortable
+                            header-class="text-right"
+                            body-class="text-right tabular-nums"
+                        >
                             <template #body="{ data }">{{ formatNumber(data.products_count ?? data.product_count) }}</template>
                         </Column>
-                        <Column header="Units In Stock">
+                        <Column
+                            field="total_stock"
+                            header="Units In Stock"
+                            sortable
+                            header-class="text-right"
+                            body-class="text-right tabular-nums"
+                        >
                             <template #body="{ data }">{{ formatNumber(data.total_stock ?? data.quantityInStock) }}</template>
                         </Column>
                     </DataTable>
