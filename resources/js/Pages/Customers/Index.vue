@@ -2,8 +2,20 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import ChartCard from '@/Components/ChartCard.vue';
+import DetailModal from '@/Pages/Customers/Partials/DetailModal.vue';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
+
+const emptySeries = () => ({ labels: [], data: [] });
+const emptyCharts = () => ({
+    top_countries: emptySeries(),
+    credit_limit_segments: emptySeries(),
+    sales_reps: emptySeries(),
+    top_spenders: emptySeries(),
+    order_trend: { labels: [], orders: [], revenue: [] },
+    customer_growth: emptySeries(),
+});
 
 const props = defineProps({
     customers: {
@@ -14,13 +26,29 @@ const props = defineProps({
         type: Object,
         required: true,
     },
+    charts: {
+        type: Object,
+        default: () => ({
+            top_countries: { labels: [], data: [] },
+            credit_limit_segments: { labels: [], data: [] },
+            sales_reps: { labels: [], data: [] },
+            top_spenders: { labels: [], data: [] },
+            order_trend: { labels: [], orders: [], revenue: [] },
+            customer_growth: { labels: [], data: [] },
+        }),
+    },
+    detail: {
+        type: Object,
+        default: null,
+    },
     filters: {
         type: Object,
-        default: () => ({ search: null }),
+        default: () => ({ search: null, detail: null }),
     },
 });
 
 const search = ref(props.filters.search ?? '');
+const detailNumber = ref(props.filters.detail ?? null);
 
 watch(
     () => props.filters.search,
@@ -38,6 +66,26 @@ const formatCurrency = (value) =>
 
 const formatNumber = (value) => new Intl.NumberFormat('en-US').format(Number(value) || 0);
 
+const formatCompactCurrency = (value) => {
+    const number = Number(value) || 0;
+
+    if (Math.abs(number) >= 1000000) {
+        return `$${(number / 1000000).toFixed(1)}M`;
+    }
+
+    if (Math.abs(number) >= 1000) {
+        return `$${(number / 1000).toFixed(0)}K`;
+    }
+
+    return `$${number.toFixed(0)}`;
+};
+
+const truncate = (value, max = 20) => {
+    const text = String(value ?? '');
+
+    return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+};
+
 const kpiCards = computed(() => [
     { label: 'Total Customers', value: formatNumber(props.kpis.total_customers) },
     { label: 'Total Orders', value: formatNumber(props.kpis.total_orders) },
@@ -54,6 +102,216 @@ const rangeLabel = computed(() => {
 
     return `Menampilkan ${formatNumber(from)}–${formatNumber(to)} dari ${formatNumber(total)} customer`;
 });
+
+const charts = computed(() => props.charts ?? emptyCharts());
+
+const palette = [
+    '#2563eb',
+    '#7c3aed',
+    '#db2777',
+    '#f59e0b',
+    '#10b981',
+    '#06b6d4',
+    '#ef4444',
+    '#8b5cf6',
+    '#14b8a6',
+    '#f97316',
+    '#64748b',
+];
+
+const pickPalette = (count) =>
+    Array.from({ length: count }, (value, index) => palette[index % palette.length]);
+
+const sumValues = (data = []) =>
+    data.reduce((total, value) => total + (Number(value) || 0), 0);
+
+const topCountriesChart = computed(() => ({
+    labels: charts.value.top_countries.labels,
+    datasets: [
+        {
+            label: 'Jumlah customer',
+            data: charts.value.top_countries.data,
+            backgroundColor: pickPalette(charts.value.top_countries.data.length),
+            borderRadius: 4,
+            maxBarThickness: 20,
+        },
+    ],
+}));
+
+const creditLimitChart = computed(() => ({
+    labels: charts.value.credit_limit_segments.labels,
+    datasets: [
+        {
+            label: 'Jumlah customer',
+            data: charts.value.credit_limit_segments.data,
+            backgroundColor: pickPalette(charts.value.credit_limit_segments.data.length),
+            borderWidth: 0,
+            hoverOffset: 6,
+        },
+    ],
+}));
+
+const salesRepChart = computed(() => ({
+    labels: charts.value.sales_reps.labels,
+    datasets: [
+        {
+            label: 'Jumlah customer',
+            data: charts.value.sales_reps.data,
+            backgroundColor: pickPalette(charts.value.sales_reps.data.length),
+            borderWidth: 0,
+            hoverOffset: 6,
+        },
+    ],
+}));
+
+const topSpendersChart = computed(() => ({
+    labels: charts.value.top_spenders.labels,
+    datasets: [
+        {
+            label: 'Total belanja',
+            data: charts.value.top_spenders.data,
+            backgroundColor: '#111827',
+            borderRadius: 4,
+            maxBarThickness: 20,
+        },
+    ],
+}));
+
+const monthFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', year: '2-digit' });
+
+const monthLabels = computed(() =>
+    charts.value.order_trend.labels.map((month) => monthFormatter.format(new Date(`${month}-01`))),
+);
+
+const orderTrendChart = computed(() => ({
+    labels: monthLabels.value,
+    datasets: [
+        {
+            label: 'Jumlah order',
+            data: charts.value.order_trend.orders,
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37, 99, 235, 0.12)',
+            fill: true,
+            tension: 0.35,
+            borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 4,
+        },
+        {
+            label: 'Revenue',
+            data: charts.value.order_trend.revenue,
+            borderColor: '#f59e0b',
+            backgroundColor: 'rgba(245, 158, 11, 0.12)',
+            fill: true,
+            tension: 0.35,
+            borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 4,
+            yAxisID: 'y1',
+        },
+    ],
+}));
+
+const customerGrowthChart = computed(() => ({
+    labels: monthLabels.value,
+    datasets: [
+        {
+            label: 'Customer baru',
+            data: charts.value.customer_growth.data,
+            borderColor: '#7c3aed',
+            backgroundColor: 'rgba(124, 58, 237, 0.12)',
+            fill: true,
+            tension: 0.35,
+            borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 4,
+        },
+    ],
+}));
+
+const pieOptions = {
+    plugins: {
+        tooltip: {
+            callbacks: {
+                label: (context) => {
+                    const total = sumValues(context.dataset.data);
+
+                    return `${context.label}: ${formatNumber(context.parsed)} (${
+                        total > 0 ? ((Number(context.parsed) / total) * 100).toFixed(1) : '0.0'
+                    }%)`;
+                },
+            },
+        },
+    },
+};
+
+const topCountriesOptions = {
+    indexAxis: 'y',
+    scales: { x: { ticks: { precision: 0 } } },
+};
+
+const topSpendersOptions = {
+    indexAxis: 'y',
+    scales: {
+        x: { ticks: { callback: (value) => formatCompactCurrency(value) } },
+        y: { ticks: { callback: (value) => truncate(value, 24) } },
+    },
+    plugins: {
+        tooltip: {
+            callbacks: {
+                label: (context) => formatCurrency(context.parsed.x),
+            },
+        },
+    },
+};
+
+const orderTrendOptions = {
+    scales: {
+        y: {
+            position: 'left',
+            ticks: { precision: 0 },
+        },
+        y1: {
+            position: 'right',
+            grid: { drawOnChartArea: false },
+            ticks: { callback: (value) => formatCompactCurrency(value) },
+        },
+    },
+    plugins: {
+        tooltip: {
+            callbacks: {
+                label: (context) =>
+                    context.dataset.yAxisID === 'y1'
+                        ? `Revenue: ${formatCurrency(context.parsed.y)}`
+                        : `Jumlah order: ${formatNumber(context.parsed.y)}`,
+            },
+        },
+    },
+};
+
+const customerGrowthOptions = {
+    plugins: { legend: { display: false } },
+    scales: { y: { ticks: { precision: 0 } } },
+};
+
+const detailState = computed(() => {
+    if (detailNumber.value === null) {
+        return 'closed';
+    }
+
+    if (props.detail?.customer?.customerNumber === detailNumber.value) {
+        return 'ready';
+    }
+
+    if (props.filters.detail === detailNumber.value) {
+        return 'missing';
+    }
+
+    return 'loading';
+});
+
+const isDetailLoading = (customerNumber) =>
+    detailNumber.value === customerNumber && detailState.value === 'loading';
 
 let searchTimer;
 
@@ -75,6 +333,29 @@ const clearSearch = () => {
         route('customer'),
         {},
         { preserveState: true, preserveScroll: true, replace: true },
+    );
+};
+
+const openDetail = (customer) => {
+    detailNumber.value = customer.customerNumber;
+
+    router.get(
+        route('customer'),
+        {
+            search: props.filters.search ?? undefined,
+            detail: customer.customerNumber,
+        },
+        { only: ['detail'], preserveState: true, preserveScroll: true, replace: true },
+    );
+};
+
+const closeDetail = () => {
+    detailNumber.value = null;
+
+    router.get(
+        route('customer'),
+        { search: props.filters.search ?? undefined },
+        { only: ['detail'], preserveState: true, preserveScroll: true, replace: true },
     );
 };
 
@@ -119,6 +400,73 @@ const dtPt = {
                         </p>
                     </div>
                 </div>
+
+                <!-- Charts -->
+                <section aria-labelledby="charts-heading" class="space-y-4">
+                    <div>
+                        <h2 id="charts-heading" class="text-base font-semibold text-gray-900">
+                            Grafik Customer
+                        </h2>
+                        <p class="text-sm text-gray-500">
+                            <template v-if="filters.search">
+                                Disesuaikan dengan pencarian “{{ filters.search }}”.
+                            </template>
+                            <template v-else>
+                                Sebaran customer, performa belanja, dan tren bulanan.
+                            </template>
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+                        <ChartCard
+                            title="Top 10 Negara"
+                            :subtitle="`${formatNumber(charts.top_countries.data.length)} negara dengan customer terbanyak`"
+                            type="bar"
+                            :data="topCountriesChart"
+                            :options="topCountriesOptions"
+                        />
+
+                        <ChartCard
+                            title="Segment Credit Limit"
+                            subtitle="Distribusi customer per rentang limit"
+                            type="pie"
+                            :data="creditLimitChart"
+                            :options="pieOptions"
+                        />
+
+                        <ChartCard
+                            title="Customer per Sales Rep"
+                            subtitle="Termasuk customer tanpa sales rep"
+                            type="pie"
+                            :data="salesRepChart"
+                            :options="pieOptions"
+                        />
+
+                        <ChartCard
+                            title="Top 10 Customer by Belanja"
+                            subtitle="Berdasarkan total belanja"
+                            type="bar"
+                            :data="topSpendersChart"
+                            :options="topSpendersOptions"
+                        />
+
+                        <ChartCard
+                            title="Tren Order Bulanan"
+                            subtitle="Jumlah order dan revenue per bulan"
+                            type="line"
+                            :data="orderTrendChart"
+                            :options="orderTrendOptions"
+                        />
+
+                        <ChartCard
+                            title="Tren Registrasi Customer"
+                            subtitle="Customer baru per bulan (order pertama)"
+                            type="line"
+                            :data="customerGrowthChart"
+                            :options="customerGrowthOptions"
+                        />
+                    </div>
+                </section>
 
                 <!-- Table -->
                 <div class="rounded-lg bg-white p-4 shadow-sm sm:p-6">
@@ -174,9 +522,13 @@ const dtPt = {
                         </Column>
                         <Column field="customerName" header="Nama">
                             <template #body="{ data }">
-                                <span class="font-medium text-gray-900">
+                                <button
+                                    type="button"
+                                    class="text-left font-medium text-gray-900 hover:underline"
+                                    @click="openDetail(data)"
+                                >
                                     {{ data.customerName }}
-                                </span>
+                                </button>
                                 <p class="text-xs text-gray-500">
                                     {{ data.contactFirstName }} {{ data.contactLastName }}
                                 </p>
@@ -194,6 +546,19 @@ const dtPt = {
                                 <span class="font-medium text-gray-900">
                                     {{ formatCurrency(data.total_spent) }}
                                 </span>
+                            </template>
+                        </Column>
+                        <Column header="Aksi">
+                            <template #body="{ data }">
+                                <button
+                                    type="button"
+                                    class="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-gray-700 disabled:cursor-wait disabled:opacity-60"
+                                    :aria-label="`Lihat detail ${data.customerName}`"
+                                    :disabled="isDetailLoading(data.customerNumber)"
+                                    @click="openDetail(data)"
+                                >
+                                    {{ isDetailLoading(data.customerNumber) ? 'Memuat…' : 'Detail' }}
+                                </button>
                             </template>
                         </Column>
                     </DataTable>
@@ -225,5 +590,12 @@ const dtPt = {
                 </div>
             </div>
         </div>
+
+        <DetailModal
+            v-if="detailNumber !== null"
+            :detail="props.detail"
+            :state="detailState"
+            @close="closeDetail"
+        />
     </AuthenticatedLayout>
 </template>

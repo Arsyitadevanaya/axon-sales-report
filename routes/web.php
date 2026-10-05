@@ -7,6 +7,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\FulfillmentController;
 use App\Http\Controllers\OrderDetailsController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SalesRepController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -47,6 +48,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/customers', [CustomerController::class, 'index'])
         ->middleware('verified')
         ->name('customer');
+
+    Route::get('/sales-rep', [SalesRepController::class, 'index'])
+        ->middleware('verified')
+        ->name('sales-rep.index');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

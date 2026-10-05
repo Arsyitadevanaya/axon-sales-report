@@ -13,17 +13,25 @@ class CustomerController extends Controller
 
     public function index(Request $request): Response
     {
-        $data = $this->query->customers([
-            'search' => $request->string('search')->trim()->toString() ?: null,
+        $search = $request->string('search')->trim()->toString() ?: null;
+        $detail = $request->integer('detail') ?: null;
+
+        $filters = [
+            'search' => $search,
             'perPage' => $request->integer('perPage', 15),
-        ]);
+        ];
 
         return Inertia::render('Customers/Index', [
-            'customers' => $data['customers'],
-            'kpis' => $data['kpis'],
-            'filters' => [
-                'search' => $request->string('search')->trim()->toString() ?: null,
-            ],
+            // Closure = lazy: partial reload `only: ['detail']` untuk modal
+            // detail tidak ikut menghitung ulang tabel, KPI, dan chart.
+            'customers' => fn () => $this->query->customers($filters),
+            'kpis' => fn () => $this->query->kpis(),
+            'charts' => fn () => $this->query->customerCharts($filters),
+            'detail' => fn () => $detail === null ? null : $this->query->customerDetail($detail),
+            'filters' => Inertia::always([
+                'search' => $search,
+                'detail' => $detail,
+            ]),
         ]);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Customer extends Model
@@ -25,5 +26,13 @@ class Customer extends Model
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class, 'customerNumber', 'customerNumber');
+    }
+
+    /**
+     * @return BelongsTo<Employee, $this>
+     */
+    public function salesRep(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'salesRepEmployeeNumber', 'employeeNumber');
     }
 }

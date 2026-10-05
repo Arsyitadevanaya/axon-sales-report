@@ -11,6 +11,7 @@ const routeLabels = {
     dashboard: 'Dashboard',
     'profile.edit': 'Profile',
     customer: 'Customer',
+    'sales-rep.index': 'Sales Rep',
     'order-details.index': 'Order Details',
 };
 
