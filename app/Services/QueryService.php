@@ -79,4 +79,302 @@ class QueryService
             'avg_order_value' => $totalOrders > 0 ? round($totalRevenue / $totalOrders, 2) : 0.0,
         ];
     }
+
+    public function salesTrend(): array{
+        return DB::table('orders')
+        ->join('orderdetails', 'orders.orderNumber', '=', 'orderdetails.orderNumber')
+        ->selectRaw("DATE_FORMAT(orders.orderDate, '%Y-%m') AS month")
+        ->selectRaw('SUM(orderdetails.quantityOrdered * orderdetails.priceEach) AS revenue')
+        ->groupByRaw("DATE_FORMAT(orders.orderDate, '%Y-%m')")
+        ->orderBy('month')
+        ->get()
+        ->map(fn ($item) => [
+            'month' => $item->month,
+            'revenue' => round((float) $item->revenue, 2),
+        ])
+        ->toArray();
+    }
+
+    public function orderTrend(): array
+    {
+        return DB::table('orders')
+            ->selectRaw("DATE_FORMAT(orderDate, '%Y-%m') AS month")
+            ->selectRaw('COUNT(*) AS total_orders')
+            ->groupByRaw("DATE_FORMAT(orderDate, '%Y-%m')")
+            ->orderBy('month')
+            ->get()
+            ->map(fn ($item) => [
+                'month' => $item->month,
+                'total_orders' => (int) $item->total_orders,
+            ])
+            ->toArray();
+    }
+
+    public function orderStatus(): array
+    {
+        return DB::table('orders')
+            ->select('status')
+            ->selectRaw('COUNT(*) AS total')
+            ->groupBy('status')
+            ->orderByDesc('total')
+            ->get()
+            ->map(fn ($item) => [
+                'status' => $item->status,
+                'total' => (int) $item->total,
+            ])
+            ->toArray();
+    }
+
+    public function topProducts(): array
+    {
+        return DB::table('orderdetails')
+            ->join(
+                'products',
+                'orderdetails.productCode',
+                '=',
+                'products.productCode'
+            )
+            ->select(
+                'products.productName'
+            )
+            ->selectRaw('SUM(orderdetails.quantityOrdered) AS total_quantity')
+            ->selectRaw('SUM(orderdetails.quantityOrdered * orderdetails.priceEach) AS revenue')
+            ->groupBy('products.productCode', 'products.productName')
+            ->orderByDesc('revenue')
+            ->limit(5)
+            ->get()
+            ->map(fn ($item) => [
+                'product_name' => $item->productName,
+                'total_quantity' => (int) $item->total_quantity,
+                'revenue' => (float) $item->revenue,
+            ])
+            ->toArray();
+    }
+
+    public function paymentKpis(): array
+    {
+        $totalPayments = (int) DB::table('payments')->count();
+
+        $totalAmount = (float) DB::table('payments')
+            ->sum('amount');
+
+        return [
+            'total_payments' => $totalPayments,
+            'total_amount' => round($totalAmount, 2),
+            'average_payment' => $totalPayments > 0
+                ? round($totalAmount / $totalPayments, 2)
+                : 0.0,
+        ];
+    }
+
+    public function paymentTrend(): array
+    {
+        return DB::table('payments')
+            ->selectRaw("DATE_FORMAT(paymentDate, '%Y-%m') AS month")
+            ->selectRaw('SUM(amount) AS total_amount')
+            ->groupByRaw("DATE_FORMAT(paymentDate, '%Y-%m')")
+            ->orderBy('month')
+            ->get()
+            ->map(fn ($item) => [
+                'month' => $item->month,
+                'total_amount' => round((float) $item->total_amount, 2),
+            ])
+            ->toArray();
+    }
+
+    public function paymentTransactionsTrend(): array
+    {
+        return DB::table('payments')
+            ->selectRaw("DATE_FORMAT(paymentDate, '%Y-%m') AS month")
+            ->selectRaw('COUNT(*) AS total_transactions')
+            ->groupByRaw("DATE_FORMAT(paymentDate, '%Y-%m')")
+            ->orderBy('month')
+            ->get()
+            ->map(fn ($item) => [
+                'month' => $item->month,
+                'total_transactions' => (int) $item->total_transactions,
+            ])
+            ->toArray();
+    }
+
+    public function fulfillmentKpis(): array
+        {
+        $totalOrders = (int) DB::table('orders')->count();
+
+        $shippedOrders = (int) DB::table('orders')
+            ->where('status', 'Shipped')
+            ->count();
+
+        $pendingShipment = (int) DB::table('orders')
+            ->whereNull('shippedDate')
+            ->count();
+
+        return [
+            'total_orders' => $totalOrders,
+            'shipped_orders' => $shippedOrders,
+            'pending_shipment' => $pendingShipment,
+        ];
+    }
+
+    public function fulfillmentStatus(): array
+        {
+        return DB::table('orders')
+            ->select('status')
+            ->selectRaw('COUNT(*) AS total')
+            ->groupBy('status')
+            ->orderByDesc('total')
+            ->get()
+            ->map(fn ($item) => [
+                'status' => $item->status,
+                'total' => (int) $item->total,
+            ])
+            ->toArray();
+        }
+
+    public function shipmentTrend(): array
+        {
+        return DB::table('orders')
+            ->whereNotNull('shippedDate')
+            ->selectRaw("DATE_FORMAT(shippedDate, '%Y-%m') AS month")
+            ->selectRaw('COUNT(*) AS total_shipments')
+            ->groupByRaw("DATE_FORMAT(shippedDate, '%Y-%m')")
+            ->orderBy('month')
+            ->get()
+            ->map(fn ($item) => [
+                'month' => $item->month,
+                'total_shipments' => (int) $item->total_shipments,
+            ])
+            ->toArray();
+        }
+
+    public function orderDetail(int $orderNumber): ?array
+        {
+    $order = DB::table('orders')
+        ->join(
+            'customers',
+            'orders.customerNumber',
+            '=',
+            'customers.customerNumber'
+        )
+        ->where('orders.orderNumber', $orderNumber)
+        ->select(
+            'orders.orderNumber',
+            'orders.orderDate',
+            'orders.requiredDate',
+            'orders.shippedDate',
+            'orders.status',
+            'orders.comments',
+            'customers.customerName'
+        )
+        ->first();
+
+    if (!$order) {
+        return null;
+    }
+
+    $items = DB::table('orderdetails')
+        ->join(
+            'products',
+            'orderdetails.productCode',
+            '=',
+            'products.productCode'
+        )
+        ->where('orderdetails.orderNumber', $orderNumber)
+        ->select(
+            'orderdetails.productCode',
+            'products.productName',
+            'orderdetails.quantityOrdered',
+            'orderdetails.priceEach',
+            'orderdetails.orderLineNumber'
+        )
+        ->orderBy('orderdetails.orderLineNumber')
+        ->get()
+        ->map(fn ($item) => [
+            'product_code' => $item->productCode,
+            'product_name' => $item->productName,
+            'quantity_ordered' => (int) $item->quantityOrdered,
+            'price_each' => (float) $item->priceEach,
+            'subtotal' => round(
+                (int) $item->quantityOrdered * (float) $item->priceEach,
+                2
+            ),
+        ])
+        ->toArray();
+
+    return [
+        'order' => [
+            'order_number' => $order->orderNumber,
+            'order_date' => $order->orderDate,
+            'required_date' => $order->requiredDate,
+            'shipped_date' => $order->shippedDate,
+            'status' => $order->status,
+            'comments' => $order->comments,
+            'customer_name' => $order->customerName,
+        ],
+        'items' => $items,
+        'total_amount' => round(
+            collect($items)->sum('subtotal'),
+            2
+        ),
+    ];
+}
+        public function orderDetails(): array
+    {
+        return DB::table('orders')
+            ->join(
+                'customers',
+                'orders.customerNumber',
+                '=',
+                'customers.customerNumber'
+            )
+            ->select(
+                'orders.orderNumber',
+                'orders.orderDate',
+                'orders.requiredDate',
+                'orders.shippedDate',
+                'orders.status',
+                'customers.customerName'
+            )
+            ->orderByDesc('orders.orderDate')
+            ->get()
+            ->map(function ($order) {
+                $items = DB::table('orderdetails')
+                    ->join(
+                        'products',
+                        'orderdetails.productCode',
+                        '=',
+                        'products.productCode'
+                    )
+                    ->where('orderdetails.orderNumber', $order->orderNumber)
+                    ->select(
+                        'products.productName',
+                        'orderdetails.quantityOrdered',
+                        'orderdetails.priceEach'
+                    )
+                    ->get()
+                    ->map(fn ($item) => [
+                        'product_name' => $item->productName,
+                        'quantity' => (int) $item->quantityOrdered,
+                        'price' => (float) $item->priceEach,
+                        'subtotal' => (float) (
+                            $item->quantityOrdered * $item->priceEach
+                        ),
+                    ])
+                    ->toArray();
+
+                return [
+                    'order_number' => (int) $order->orderNumber,
+                    'order_date' => $order->orderDate,
+                    'required_date' => $order->requiredDate,
+                    'shipped_date' => $order->shippedDate,
+                    'status' => $order->status,
+                    'customer_name' => $order->customerName,
+                    'items' => $items,
+                    'total_amount' => array_sum(
+                        array_column($items, 'subtotal')
+                    ),
+                ];
+            })
+            ->toArray();
+    }
 }

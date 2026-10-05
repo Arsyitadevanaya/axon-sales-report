@@ -11,6 +11,7 @@ const routeLabels = {
     dashboard: 'Dashboard',
     'profile.edit': 'Profile',
     customer: 'Customer',
+    'order-details.index': 'Order Details',
 };
 
 const pageTitle = computed(() => {
