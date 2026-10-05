@@ -26,10 +26,11 @@ export default defineConfig({
         },
     },
     server: {
-        https: {
-            key: fs.readFileSync('/var/www/html/docker/certs/privkey.pem'),
-            cert: fs.readFileSync('/var/www/html/docker/certs/fullchain.pem'),
-        },
+        host: '0.0.0.0',
+        // https: {
+        //     key: fs.readFileSync('/var/www/html/docker/certs/privkey.pem'),
+        //     cert: fs.readFileSync('/var/www/html/docker/certs/fullchain.pem'),
+        // },
         ...(process.env.VITE_DEV_HOST ? { hmr: { host: process.env.VITE_DEV_HOST, protocol: 'https' } } : {}),
         watch: {
             ignored: ['**/storage/framework/views/**'],
