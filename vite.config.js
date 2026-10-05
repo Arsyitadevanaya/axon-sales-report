@@ -26,13 +26,20 @@ export default defineConfig({
     },
     server: {
         host: '0.0.0.0',
+        hmr:{
+            host: 'localhost',
+            protocol: 'http'
+        },
         // https: {
         //     key: fs.readFileSync('/var/www/html/docker/certs/privkey.pem'),
         //     cert: fs.readFileSync('/var/www/html/docker/certs/fullchain.pem'),
         // },
-        ...(process.env.VITE_DEV_HOST ? { hmr: { host: process.env.VITE_DEV_HOST, protocol: 'https' } } : {}),
         watch: {
             ignored: ['**/storage/framework/views/**'],
         },
+        // ...(process.env.VITE_DEV_HOST ? { hmr: { host: process.env.VITE_DEV_HOST, protocol: 'https' } } : {}),
+        // watch: {
+        //     ignored: ['**/storage/framework/views/**'],
+        // },
     },
 });
