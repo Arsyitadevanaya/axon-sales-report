@@ -24,6 +24,16 @@ class RoleSeeder extends Seeder
             );
         }
 
+        // Additional user requested
+        User::query()->updateOrCreate(
+            ['email' => 'user@axon.com'],
+            [
+                'name' => 'User',
+                'password' => Hash::make($password),
+                'role' => Role::Viewer,
+            ],
+        );
+
         $this->command?->warn('Password seed: '.($password === 'password' ? 'password (default, ganti di produksi)' : $password));
     }
 }
