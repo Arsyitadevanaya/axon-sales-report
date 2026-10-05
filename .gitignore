@@ -16,6 +16,9 @@
 /public/build
 /public/hot
 /public/storage
+
+docker/certs/*.pem
+
 /storage/*.key
 /storage/pail
 /vendor

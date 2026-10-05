@@ -1,7 +1,7 @@
 # =============================================================================
 #  Axon Sales Dashboard
 #
-#  YANG MANUSIA LAKUKAN (2 langkah, sekali saja):
+#  YANG DILAKUKAN (2 langkah, sekali saja):
 #
 #    1. Buat database   : CREATE DATABASE classicmodels
 #    2. Isi .env        : copy .env.example .env, lalu ubah DB_* ke MySQL
@@ -66,7 +66,7 @@ ROWS   := 3864
 DEV_COMPOSE := docker compose -f docker-compose.yml
 
 .PHONY: help check install import verify setup migrate seed fix quality dev test clean
-.PHONY: deploy-dev health-dev logs-dev ps-dev down-dev
+.PHONY: deploy-dev health-dev reload-php logs-dev ps-dev down-dev
 
 # -----------------------------------------------------------------------------
 help:
@@ -98,8 +98,8 @@ help:
 	@echo ""
 	@echo "  Docker development (VPS / tunjukan hasil, push ke development):"
 	@echo ""
-	@echo "    make deploy-dev  build + start + health check"
-	@echo "    make health-dev  cek route /up saja"
+	@echo "    make deploy-dev  build aset + start stack + health check"
+	@echo "    make health-dev  cek /up DAN public/build/manifest.json"
 	@echo "    make logs-dev    log container stack dev"
 	@echo "    make ps-dev      status container stack dev"
 	@echo "    make down-dev    stop stack dev (database tetap aman)"
@@ -217,6 +217,10 @@ clean:
 #  Dipanggil .github/workflows/deploy.yml untuk branch development. Untuk
 #  menunjukan hasil di laptop: make deploy-dev lalu buka http://localhost:8000
 #  (login admin@axon.test / password).
+#
+#  `deploy-dev` menjalankan container `node` yang build aset frontend sekali
+#  lalu selesai. Nginx (`web`) menunggu build itu sukses, jadi kalau build
+#  gagal halaman tidak pernah muncul dengan aset setengah jadi.
 # =============================================================================
 
 deploy-dev:
@@ -226,24 +230,46 @@ deploy-dev:
 		exit 1; \
 	}
 	@echo "[==> ] Build + start stack development"
-	@$(DEV_COMPOSE) up -d --build --remove-orphans
+	@$(DEV_COMPOSE) up -d --build --force-recreate --remove-orphans \
+		php queue node web
+	@$(MAKE) --no-print-directory reload-php
 	@$(MAKE) --no-print-directory health-dev
 	@echo ""
 	@echo "[OK] Stack development jalan: http://localhost:8000"
 
+reload-php:
+	@echo "[==> ] Reload php-fpm (buang cache manifest Vite)"
+	@cid=$$($(DEV_COMPOSE) ps -q php); \
+	if [ -z "$$cid" ]; then \
+		echo "       container php belum jalan, reload dilewati"; \
+	elif docker kill --signal USR2 "$$cid" >/dev/null 2>&1; then \
+		echo "       SIGUSR2 terkirim ke php-fpm"; \
+	else \
+		echo "       SIGUSR2 gagal, fallback ke restart php"; \
+		$(DEV_COMPOSE) restart php; \
+	fi
+
 health-dev:
 	@i=1; \
 	while [ $$i -le 30 ]; do \
-		if $(DEV_COMPOSE) exec -T web wget -q -O /dev/null http://127.0.0.1/up; then \
-			echo "[OK] Aplikasi sehat setelah percobaan ke-$$i"; \
+		if $(DEV_COMPOSE) exec -T web sh -c 'wget -q -O /dev/null http://127.0.0.1/up && test -s /var/www/html/public/build/manifest.json'; then \
+			echo "[OK] Aplikasi + aset frontend sehat setelah percobaan ke-$$i"; \
 			exit 0; \
 		fi; \
 		if [ $$i -eq 30 ]; then \
-			echo "[FAIL] /up tidak merespons dalam 30 percobaan"; \
+			echo "[FAIL] /up atau public/build/manifest.json belum siap dalam 30 percobaan"; \
 			echo "--- ps ---"; \
 			$(DEV_COMPOSE) ps; \
-			echo "--- logs (100 baris terakhir) ---"; \
-			$(DEV_COMPOSE) logs --tail=100; \
+			echo "--- apakah 'web' bisa resolve 'php'? ---"; \
+			$(DEV_COMPOSE) exec -T web getent hosts php 2>/dev/null \
+				|| echo "  (gagal: nama 'php' tidak ter-resolve dari web)"; \
+			echo "--- IP masing-masing container ---"; \
+			$(DEV_COMPOSE) ps -q php web | xargs -r docker inspect \
+				-f '{{.Name}} -> {{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' 2>/dev/null || true; \
+			echo "--- logs node (build aset, 50 baris) ---"; \
+			$(DEV_COMPOSE) logs --tail=50 node; \
+			echo "--- logs php + web (100 baris terakhir) ---"; \
+			$(DEV_COMPOSE) logs --tail=100 php web; \
 			exit 1; \
 		fi; \
 		i=$$((i+1)); \
