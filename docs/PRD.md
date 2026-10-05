@@ -3,7 +3,7 @@
 | Field | Nilai |
 |-------|-------|
 | Nama Produk | Axon Sales Dashboard |
-| Versi | 1.0 (draft) |
+| Versi | 2.0 (2026-10-06) |
 | Tanggal | 2026-09-21 |
 | Pemilik Dokumen | PM |
 | Status | Draft  |
@@ -37,7 +37,7 @@ keputusan berbasis data.
 ## 4. Scope
 
 ### Dalam Scope (MVP)
-- Login & manajemen akses (RBAC: admin, analyst, viewer)
+- Login & manajemen akses (scope user tunggal — tanpa RBAC untuk saat ini)
 - Halaman Overview: KPI total revenue, total orders, total customer, avg order value + tren
 - Modul analitik: Product, Product Line, Customer, Order Trends, Payment, Sales Rep, Vendor,
   Order Fulfillment, Inventory/Unsold
@@ -47,8 +47,10 @@ keputusan berbasis data.
   - **Order Fulfillment & Inventory/Unsold** tidak punya baseline di file soal,
     jadi angka keduanya wajib diturunkan dari dataset bersih.
 - Filter global (tanggal, negara, product line, vendor) & drill-down
-- Export CSV/Excel (PDF + optional)
 - Responsif (desktop & mobile)
+
+Dashboard bersifat **read-only**: menampilkan tabel, chart, dan KPI — tanpa modul
+export atau import file.
 
 ### Luar Scope (fase berikutnya)
 - Integrasi data eksternal / realtime API penjualan live
@@ -64,7 +66,7 @@ keputusan berbasis data.
 | Sales Manager | melihat performa per sales rep & office | evaluasi & reward kinerja |
 | Sales Rep | melihat customer & top produk | strategi penjualan & retention |
 | Purchasing | melihat analisis vendor & produk tidak laku | optimalisasi supply chain |
-| Admin | mengelola user & membatasi akses | kerahasiaan data terjaga |
+| Admin | login & melihat data dashboard | akses data terkontrol |
 
 Backlog lengkap (dengan acceptance criteria per item) dikelola di GitHub Issues — lihat Backlog (E1–E8).
 
@@ -85,7 +87,7 @@ Backlog lengkap (dengan acceptance criteria per item) dikelola di GitHub Issues 
 | Aspek | Kebutuhan |
 |-------|-----------|
 | Performa | P95 < 2s; cache query agregat; load test 100 user konkuren |
-| Keamanan | HTTPS, RBAC, input validation, rate-limit login, OWASP Top 10 baseline, secret di env (bukan kode), audit log |
+| Keamanan | HTTPS, input validation, rate-limit login, OWASP Top 10 baseline, secret di env (bukan kode), audit log, hardening server (fail2ban, UFW, SSH key-only) |
 | Ketersediaan | Uptime ≥ 99.5%; backup DB harian terverifikasi |
 | Skalabilitas | Horizontal scaling via load balancer bila perlu; query berbasis index |
 | Usability | Responsif mobile 375px & desktop 1440px; aksesibilitas WCAG level AA |
@@ -102,7 +104,7 @@ Backlog lengkap (dengan acceptance criteria per item) dikelola di GitHub Issues 
 | Komponen UI | PrimeVue 4.5.5 (mode `unstyled` + Tailwind) |
 | Chart | Chart.js 4.5.1 (via PrimeVue Chart) |
 | Database | MySQL (`classicmodels` — 8 tabel) |
-| Infra | Docker, CI/CD, staging + production |
+| Infra | Docker, CI/CD, staging + production (VM Azure + nginx + Let's Encrypt) |
 | Testing | PHPUnit / Playwright/Cypress / Manual Test |
 
 ## 9. Definisi Role Tim
@@ -110,8 +112,8 @@ Backlog lengkap (dengan acceptance criteria per item) dikelola di GitHub Issues 
 | Role | Tanggung Jawab |
 |------|----------------|
 | PM | Backlog & prioritas (GitHub), milestone, komunikasi tim, acceptance, dokumentasi plan |
-| BE (Laravel) | Migration/seeder, model, query agregat, auth & RBAC, controller/API, caching, export, Docker & CI/CD |
-| FE (Vue+Inertia) | Komponen, layout & tema, chart, tabel/filter/drill-down, responsif & aksesibilitas |
+| Fullstack Developer | Migration/seeder, model, query agregat (BE Laravel), controller, Vue+Inertia (FE), chart, tabel/filter/drill-down, caching, Docker & CI/CD |
+| DevOps | Deploy ke Azure VM via Docker Compose, CI/CD (GitHub Actions), monitoring, backup, server hardening & **security** (SSH, firewall, fail2ban, TLS) |
 | QA | Test plan & UAT, unit/feature/E2E test, load & cross-browser, sign-off |
 
 ## 10. Deliverables Fase Plan 

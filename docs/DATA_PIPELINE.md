@@ -372,18 +372,18 @@ adalah **akun pengembangan** dan tidak boleh ada di staging maupun produksi.
 
 ## 8. Tindak Lanjut
 
-### 8.1 Belum ada pembatas akses
+### 8.1 Belum ada pembatas akses (scope saat ini: user biasa)
 
-Kolom `role` dan enum-nya sudah ada, tetapi **middleware RBAC belum ada**.
-Saat ini ketiga role hanya berbeda di level database — tidak ada pembatas akses
-di aplikasi. `SEC-07` mensyaratkan penegakan di backend.
+Kolom `role` dan enum-nya sudah ada (tahap ③ + RoleSeeder), tetapi **belum ada
+middleware RBAC** — ketiga role hanya berbeda di level database, tidak ada
+pembatas akses di aplikasi. Untuk saat ini aplikasi berjalan pada scope user
+tunggal tanpa pembeda hak akses (lihat `docs/SECURITY.md`).
 
-Yang perlu dibuat:
+Jika nanti RBAC dibutuhkan, yang perlu dibuat:
 - `config/roles.php` (matrix akses per route)
 - Middleware `role:` yang dipasang di seluruh route
-- `default-deny` (SEC-09): route baru otomatis butuh autentikasi
-- Rate-limit login kustom (SEC-02)
-- Tabel `audit_logs` (SEC-21)
+- Default-deny: route baru otomatis butuh autentikasi
+- Tabel `audit_logs`
 
 ### 8.2 Arah acuan: dataset yang sudah dibersihkan
 

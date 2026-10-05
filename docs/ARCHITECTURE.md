@@ -2,72 +2,79 @@
 
 | Field | Nilai |
 |-------|-------|
-| Versi | 1.0 (draft) |
-| Status | Single source of truth teknis |
-| Referensi | PRD (tech stack & NFR), SECURITY.md (SEC-xx), THREAT_MODEL.md (TM-xx)
+| Versi | 3.0 (2026-10-06) |
+| Status | Single source of truth teknis; diselaraskan dengan kondisi deploy aktual |
+| Referensi | PRD (tech stack & NFR), SECURITY.md, THREAT_MODEL.md (TM-xx), DATA_PIPELINE.md |
 
 ## 1. Gambaran Arsitektur
 
 Monolith modular Laravel (BE) + SPA Vue di-render via Inertia, disajikan dari server yang sama —
-tanpa API gateway terpisah.
-![alt text](<User Activity Management-2026-09-21-160837.png>)
+tanpa API gateway terpisah. Aplikasi bersifat **read-only dashboard**: tidak ada modul
+export maupun import file, hanya menampilkan grafik, chart, dan tabel.
 
+```mermaid
+flowchart LR
+    Browser["Browser (Vue 3 SPA via Inertia)"] -->|HTTPS :443| NginxHost["nginx host — TLS (Let's Encrypt)<br/>webaxon.dev, redirect 80→443"]
+    NginxHost -->|proxy_pass| Web["container web (nginx + php-fpm)<br/>127.0.0.1:8000"]
+    Web --> Php["container php (Laravel 11)"]
+    Php -->|Eloquent| MySQL["container mysql<br/>127.0.0.1:3307"]
+    Php --> Cache["cache store<br/>(file/database, Redis opsional)"]
+    Node["container node<br/>(build aset sekali, lalu stop)"] --> Web
+```
 
 Komponen penting:
 - **Frontend**: Vue 3 SPA dengan Inertia.
 - **Backend**: Laravel 11; routes halaman → controller yang mengembalikan properti Inertia.
 - **Data**: MySQL `classicmodels`; query agregat lewat Service (bukan langsung di controller).
-- **Caching**: hasil agregat di-cache (Redis default, fallback file) dengan TTL + invalidate.
+- **Caching**: cache driver Laravel (file/database — lihat `.env`); Redis opsional.
+- **Auth**: scope user tunggal (tanpa RBAC enforcement untuk saat ini — lihat DATA_PIPELINE §8.1).
 
 ## 2. Komponen & Tanggung Jawab
 
-| Komponen | Tanggung Jawab | Cakupan PB |
+| Komponen | Tanggung Jawab | Controller |
 |----------|----------------|------------|
-| Vue Pages | Overview, Product, ProductLine, Customer, Order Trends, Payment, SalesRep, Vendor, Fulfillment, Inventory | PB-17..26 |
-| Komponen UI | KPI card, tabel data (filter/sort/page), chart Line/Bar/Pie | PB-12..15, PB-27..29 |
-| Inertia Layer | Fetch data per halaman (server-driven); link antar halaman; form & query param | PB-27, PB-28 |
-| Controller | Auth & otorisasi request → delegasi ke Service → return Inertia/response | PB-06, PB-08..11 |
-| Query Service | Agregat (revenue, order count, top-N, dst) dgn eager loading & pagination | PB-05, PB-07 |
-| Export Service | CSV/Excel (stream/chunk), PDF snapshot | PB-30, PB-31 |
+| Dashboard utama | KPI + tren ringkasan seluruh penjualan | `DashboardController` |
+| Product | Tabel & chart produk | `ProductController` |
+| ProductLine | Agregat per lini produk | `ProductLineController` |
+| Customer | Tabel & detail customer | `CustomerController` |
+| Order Trends | Tren order & revenue bulanan | `OrderTrendsController` |
+| Order Detail | Detail tiap order | `OrderDetailsController` |
+| Payment | Ringkasan pembayaran | `PaymentController` |
+| SalesRep | Performa sales rep | `SalesRepController` |
+| Vendor | Agregat per vendor produk | `VendorController` |
+| Fulfillment | Status pemenuhan order | `FulfillmentController` |
+| Inventory | Stok produk | `InventoryController` |
+| Query Service | Agregat (revenue, order count, top-N, dst) dgn eager loading & pagination | `app/Services/QueryService.php` |
 | MySQL | Dataset `classicmodels`, index untuk query agregat | PB-02, PB-03 |
-| Redis/Cache | Cache agregat & session store | PB-07 |
+| Cache store | Cache agregat & session store | PB-07 |
 
 ## 3. Data Flow per Alur Utama
 
 ### 3.1 Akses Halaman (Overview)
 ```
 1. Browser meminta GET /overview (sudah login)
-2. Middleware auth + RBAC (role ≥ analyst) → izin
+2. Middleware auth → izin
 3. Controller memanggil QueryService::overviewKpis($filters)
 4. Service: cek cache → bila ada return; bila tidak → query agregat MySQL
 5. Data masuk cache (TTL 5 menit)
 6. Controller return Inertia::render('Overview', $props)
 7. Vue render KPI cards + line chart tren bulanan
-8. Event user action → audit log (akses halaman)
 ```
 
 ### 3.2 Filter Global (shareable URL)
 ```
 1. FE mengubah filter (tanggal/negara/productLine/vendor)
 2. Inertia navigasi ke URL baru: /overview?from=..&country=..&productLine=..
-3. Controller validasi whitelist param (SEC-14/15)
+3. Controller validasi whitelist param (SEC-14)
 4. Query Service jalankan ulang & cache per-kombinasi-filter (cache key = params hash)
 5. Vue render hasil; URL tetap bisa di-share/refresh
 ```
 
-### 3.3 Export CSV (role analyst+)
-```
-1. User klik "Export CSV" — POST /export/csv dengan filter aktif
-2. Middleware RBAC (analyst/admin) + tick audit log (export dibuat)
-3. Export Service: query stream/chunk, sanitasi formula (SEC-13), response download
-4. Response file CSV (BOM), nama file deskriptif + tanggal
-```
-
-### 3.4 Detail Drill-down
+### 3.3 Detail Drill-down
 ```
 1. Klik baris/kartu (mis. customer) → Inertia Link ke /customers/123
-2. Middleware auth; tampilkan hanya data yang diizinkan role (IDOR check, SEC-11)
-3. Controller serve detail orders + featured produk kepada customer itu
+2. Middleware auth; tampilkan hanya data milik user (IDOR check)
+3. Controller serve detail orders + produk ke customer itu
 4. Breadcrumb/back menjaga alur navigasi
 ```
 
@@ -75,17 +82,24 @@ Komponen penting:
 
 | Environment | Tujuan | Deploy | Data |
 |-------------|--------|--------|------|
-| `dev` | lokal dev | `php artisan serve` + Vite dev | MySQL lokal (seeded classicmodels) |
-| `staging` | CI, UAT, security test | CI/CD pipeline → staging env | copy anonim data produksi (jangan PII asli) |
-| `prod` | produksi | promo dari main (tagg/release) | data produksi penuh, backup harian |
+| `dev` | lokal dev | `php artisan serve` + Vite dev / `make deploy-dev` | MySQL di container (seeded classicmodels) |
+| `production (VM Azure)` | server `vm-axon-dev` | Docker Compose: `web` (nginx+php-fpm), `php`, `mysql`, `queue`, `node`; nginx host 443 sebagai reverse proxy; CI via GitHub Actions SSH | MySQL container, dataset classicmodels |
 
-Topologi prod (sederhana, siap scaling):
+Topologi aktual server:
 ```
-[Load Balancer/TLS] → [Laravel app(s)] → [Redis] & [MySQL]
+Internet ──► nginx host :443 (TLS, Let's Encrypt, webaxon.dev)
+                 │  proxy_pass
+                 ▼
+        container web :80   (bind 127.0.0.1:8000 di host)
+                 │
+        container php (FPM) + queue worker
+                 │
+        container mysql :3306  (bind 127.0.0.1:3307 di host)
 ```
-- App dan web server bisa satu proses (monolith) di 1–2 noda di awal.
-- MySQL & Redis terpisah dari app, tidak terekspose publik (SEC-28).
-- Docker: image app non-root (SEC-29), compose untuk dev; prod pakai orchestration minimal (docker-compose/Dokploy/K8s bila tim siap).
+- Port DB (`3307`) & app (`8000`) hanya listen di `127.0.0.1` — publik hanya via nginx 443 (SEC-26).
+- SSH admin dilindungi: key-only ed25519, fail2ban, UFW LIMIT, root off.
+- Backup DB harian (cron 02:00) dengan retensi 7 hari.
+- Orkestrasi = docker-compose (SEC-27).
 
 ## 5. Konvensi Data & Integrasi
 
@@ -99,14 +113,16 @@ Topologi prod (sederhana, siap scaling):
   seeder. Yang dinormalkan: spasi tepi pada 7 kolom (52 baris, terbesar
   `customers.contactFirstName`). Dump asli tidak pernah diubah.
 - Numerik currency `DECIMAL`; agregat dikonversi `float` hanya di presentation layer.
-- Tidak ada integrasi eksternal (SSO, ERP, payment gateway) di MVP — out of scope PRD.
+- Tidak ada integrasi eksternal (SSO, ERP, payment gateway) — out of scope PRD.
+- **Tidak ada modul export/import** di aplikasi ini — MVP hanya visualisasi
+  (tabel, chart, KPI).
 
 ## 6. Non-Functional Constraints (dari PRD/NFR)
 
 | Aspek | Keputusan arsitektur |
 |-------|----------------------|
 | Performa P95 < 2s | Cache agregat + index + eager loading; lazy load chart berat |
-| Keamanan | Semua di SECURITY.md; enforce di backend (SEC-08), bukan FE |
+| Keamanan | Semua di SECURITY.md; enforce di backend |
 | Skalabilitas | App stateless (session di Redis/Cache) → mudah horizontal scale |
 | Maintainability | Query Service sentral; eslint/phpstan; dokumentasi per service |
 | Usability | Responsive FE + state loading/empty/error di tiap modul |
@@ -117,5 +133,6 @@ Topologi prod (sederhana, siap scaling):
 |-------------------|--------|
 | REST API JSON publik terpisah + FE fetch manual | Duplikasi auth/logic; pakai Inertia (server-driven) |
 | Query tersebar di controller | Sulit test & cache; centralkan di Query Service |
-| Crawl raw SQL besar di controller | Risiko SQL injection & N+1; wajib Eloquent + review (SEC-12) |
-| Meletakkan DB di container public | Risiko eksposure (SEC-28) |
+| Crawl raw SQL besar di controller | Risiko SQL injection & N+1; wajib Eloquent + review (SEC-11) |
+| Meletakkan DB di container public | Risiko eksposure (SEC-26) |
+| Modul export/import file | Out of scope MVP — dashboard hanya visualisasi |
