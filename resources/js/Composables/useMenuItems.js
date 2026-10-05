@@ -3,16 +3,16 @@ import { usePage } from '@inertiajs/vue3';
 
 const menuItems = [
     { label: 'Overview', route: 'dashboard', icon: 'dashboard' },
-    { label: 'Product', route: 'product.index', icon: 'box' },
-    { label: 'Product Line', route: 'product-line.index', icon: 'layers' },
+    { label: 'Product', route: 'product', icon: 'box' },
+    { label: 'Product Line', route: 'product-line', icon: 'layers' },
     { label: 'Customer', route: 'customer', icon: 'users' },
     { label: 'Order Trends', route: 'order-trends', icon: 'trending' },
     { label: 'Payment', route: 'payment.index', icon: 'wallet' },
     { label: 'Sales Rep', route: 'sales-rep.index', icon: 'badge' },
-    { label: 'Vendor', route: 'vendor.index', icon: 'building' },
-    { label: 'Order Fulfillment', route: 'fulfillment.index', icon: 'truck' },
+    { label: 'Vendor', route: 'vendor', icon: 'building' },
+    { label: 'Order Fulfillment', route: 'order-fulfillment.index', icon: 'truck' },
     { label: 'Order Details', route: 'order-details.index', icon: 'document' },
-    { label: 'Inventory / Unsold', route: 'inventory.index', icon: 'archive' },
+    { label: 'Inventory / Unsold', route: 'inventory', icon: 'archive' },
 ];
 
 export default function useMenuItems() {

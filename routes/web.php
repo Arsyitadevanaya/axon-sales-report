@@ -6,8 +6,12 @@ use App\Http\Controllers\OrderTrendsController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\FulfillmentController;
 use App\Http\Controllers\OrderDetailsController;
+use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductLineController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SalesRepController;
+use App\Http\Controllers\VendorController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -48,6 +52,18 @@ Route::middleware('auth')->group(function () {
     Route::get('/customers', [CustomerController::class, 'index'])
         ->middleware('verified')
         ->name('customer');
+    Route::get('/products', [ProductController::class, 'index'])
+        ->middleware('verified')
+        ->name('product');
+    Route::get('/product-lines', [ProductLineController::class, 'index'])
+        ->middleware('verified')
+        ->name('product-line');
+    Route::get('/vendors', [VendorController::class, 'index'])
+        ->middleware('verified')
+        ->name('vendor');
+    Route::get('/inventory', [InventoryController::class, 'index'])
+        ->middleware('verified')
+        ->name('inventory');
 
     Route::get('/sales-rep', [SalesRepController::class, 'index'])
         ->middleware('verified')

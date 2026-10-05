@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Services\QueryService;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class ProductLineController extends Controller
+{
+    public function __construct(private readonly QueryService $query) {}
+
+    public function index(Request $request): Response
+    {
+        $data = $this->query->productLines([
+            'search' => $request->string('search')->trim()->toString() ?: null,
+            'perPage' => $request->integer('perPage', 15),
+        ]);
+
+        return Inertia::render('Product-Lines/index', $data);
+    }
+}
