@@ -5,17 +5,18 @@ on:
     branches: [development]
   workflow_dispatch:
 
-# Dua push beruntun tidak boleh deploy bersamaan.
 concurrency:
   group: deploy-vps
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # -------------------------------------------------------------
+  # JOB 1: Pre-check Prasyarat VPS (Folder, Tools, Docker, .env)
+  # -------------------------------------------------------------
+  check-environment:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Deploy via SSH
+      - name: Verify VPS Requirements
         uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.SSH_HOST }}
@@ -26,46 +27,92 @@ jobs:
             set -euo pipefail
 
             cd /var/www/axon-sales-report || {
-              echo "[FAIL] folder /var/www/axon-sales-report belum ada, clone dulu:"
-              echo "       git clone <repo> /var/www/axon-sales-report"
+              echo "[FAIL] folder /var/www/axon-sales-report belum ada"
               exit 1
             }
 
             command -v make >/dev/null 2>&1 || {
               echo "[FAIL] make belum terpasang di VPS"
-              echo "       sudo apt-get install -y make"
               exit 1
             }
+
             docker compose version >/dev/null 2>&1 || {
               echo "[FAIL] docker compose v2 tidak tersedia di VPS"
-              echo "       cek: docker compose version / install plugin compose"
               exit 1
             }
+
             docker info >/dev/null 2>&1 || {
               echo "[FAIL] Docker daemon tidak jalan di VPS"
-              echo "       jalankan: systemctl start docker (atau sesuaikan distro)"
               exit 1
             }
 
-            # Stack development butuh .env biasa (Laravel), bukan .env.production.
             [ -f /var/www/axon-sales-report/.env ] || {
               echo "[FAIL] .env belum ada di /var/www/axon-sales-report"
-              echo "       cp /var/www/axon-sales-report/.env.example /var/www/axon-sales-report/.env"
-              echo "       lalu isi APP_KEY (entry point mengisi otomatis bila kosong)"
               exit 1
             }
 
-            git fetch origin development
+  # -------------------------------------------------------------
+  # JOB 2: Sync Source Code (Git Fetch & Reset)
+  # -------------------------------------------------------------
+  sync-repository:
+    needs: [check-environment] # Berjalan setelah Job 1 sukses
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync Git Code to Development
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script_stop: true
+          script: |
+            set -euo pipefail
+            cd /var/www/axon-sales-report
 
+            git fetch origin development
             git checkout --quiet development
 
             branch="$(git branch --show-current)"
             if [ "$branch" != "development" ]; then
               echo "[FAIL] branch aktif di server: $branch (harus development)"
-              echo "       Perbaiki manual: cd ~/axon-sales-report && git checkout development"
               exit 1
             fi
 
             git reset --hard origin/development
 
+  # -------------------------------------------------------------
+  # JOB 3: Execute Deployment (Make Command)
+  # -------------------------------------------------------------
+  deploy-vps:
+    needs: [sync-repository] # Berjalan setelah Job 2 sukses
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run Deploy Command
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script_stop: true
+          script: |
+            set -euo pipefail
+            cd /var/www/axon-sales-report
             make deploy-dev
+
+  # -------------------------------------------------------------
+  # JOB 4: Healthcheck / Post-Deploy Verification
+  # -------------------------------------------------------------
+  verify-deployment:
+    needs: [deploy-vps] # Berjalan setelah Job 3 sukses
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Running Docker Containers
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script_stop: true
+          script: |
+            cd /var/www/axon-sales-report
+            docker compose ps
