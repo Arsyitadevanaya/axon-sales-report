@@ -13,8 +13,7 @@ anomali data dibersihkan, dan **mengapa** tiap keputusan diambil. Untuk langkah
 pemasangan, lihat `docs/SETUP.md`.
 
 > **Arah acuan.** Pipeline data ini adalah sumber kebenaran angka, bukan dokumen
-> yang perlu diikuti. `Axon SQL (1).sql` adalah bahan soal, bukan spesifikasi —
-> lihat §8.2 dan §8.3.
+> yang perlu diikuti (lihat §8.2).
 
 ---
 
@@ -387,7 +386,7 @@ Jika nanti RBAC dibutuhkan, yang perlu dibuat:
 
 ### 8.2 Arah acuan: dataset yang sudah dibersihkan
 
-`Axon SQL (1).sql` **bukan** sumber kebenaran. Arahnya terbalik dari yang
+Arah acuan terbalik dari yang
 biasanya diasumsikan:
 
 ```
@@ -409,23 +408,6 @@ diikuti.** Urutan kerja yang benar:
 4. Bila meleset, yang salah **query-nya** — bukan angkanya.
 
 Yang tidak boleh terjadi: menyesuaikan angka agar cocok dengan query yang keliru.
-
-### 8.3 Kenapa `Axon SQL (1).sql` tidak bisa jadi acuan
-
-File itu berisi 28 query + 2 stored procedure, tetapi polanya adalah file
-latihan bertanda "Write a query to find…", bukan spesifikasi. Sebagian isinya
-salah, dan sebagian lagi tidak bisa dijalankan sama sekali:
-
-| Lokasi | Masalah | Dampak |
-|--------|---------|--------|
-| Baris 288 | `concat(contactFirstName,contactLastName)` tanpa spasi | `"AnnaJenkins"` — nama customer salah, tidak terdeteksi |
-| Baris 289–292 | `CASE` tanpa `ELSE` | `creditLimit` tepat 10000/75000 menghasilkan `NULL` — baris hilang dari chart |
-| Baris 298, 322 | `delimiter` adalah perintah mysql client | Gagal total via PDO → tidak bisa dipakai untuk query terotomasi |
-| Baris 172 | `HAVING` tanpa `GROUP BY` | Secara semantik seharusnya `WHERE`; menyaring baris per grup |
-
-Jadi file itu **tetap berguna sebagai bahan soal** — daftar kasus yang perlu
-dikerjakan developer — tetapi **tidak boleh dipakai untuk menentukan angka
-yang dianggap benar**.
 
 Dua modul PRD **tidak punya baseline sama sekali**: Order Fulfillment dan
 Inventory/Unsold (hanya ada `sum(quantityInStock)` per product line). Untuk
@@ -456,6 +438,4 @@ collation diganti ke tipe `NO PAD`, kedua nilai itu akan terpecah menjadi dua
 negara di chart. Setelah dibersihkan, keduanya sudah identik — terverifikasi
  bahwa `utf8mb4_unicode_ci` dan `utf8mb4_0900_as_cs` sama-sama menghasilkan 27.
 
-Angka "24" dan "23" kemungkinan besar hasil salah baca nomor soal `-- 23.` dan
-`-- 24.` pada `Axon SQL (1).sql`. File itu tidak memuat query penghitung
 negara sama sekali.

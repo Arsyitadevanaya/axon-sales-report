@@ -136,8 +136,5 @@ Backlog lengkap (dengan acceptance criteria per item) dikelola di GitHub Issues 
   Rincian di `docs/DATA_PIPELINE.md` §3.1.
 - **Keakuratan**: tiap angka modul divalidasi terhadap query baseline yang
   diturunkan dari **dataset `classicmodels` setelah dibersihkan**.
-  `Axon SQL (1).sql` **bukan** acuan — file itu latihan berisi soal
-  ("Write a query to find…") yang sebagian salah dan sebagian tidak bisa
-  dijalankan via PDO. Alasannya di `docs/DATA_PIPELINE.md` §8.2–§8.3.
 - **Auth adalah fitur baru** (tidak ada di data/file axon asli).
 - **Risiko**: keterlambatan sprint, ketidaktersediaan environment, perubahan scope → detail di `docs/RISK.md`.

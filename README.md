@@ -308,8 +308,7 @@ composer run test
 - Dump masuk dengan charset `latin1`. Konversi ke `utf8mb4` dilakukan oleh
   migration `..._convert_classicmodels_to_utf8mb4`, atau oleh `make fix`.
 - Angka acuan untuk seluruh dokumentasi diambil dari dataset **setelah**
-  dibersihkan, bukan dari `Axon SQL (1).sql` (file latihan).
-  Rinciannya ada di [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md).
+  dibersihkan. Rinciannya ada di [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md).
 
 ## Melihat Dokumen
 
