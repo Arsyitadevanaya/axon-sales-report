@@ -16,6 +16,8 @@ class InventoryController extends Controller
         $data = $this->query->inventory([
             'search' => $request->string('search')->trim()->toString() ?: null,
             'stock' => $request->string('stock')->trim()->toString() ?: null,
+            'sort' => $request->string('sort')->trim()->toString() ?: null,
+            'direction' => $request->string('direction')->trim()->toString() ?: null,
             'perPage' => $request->integer('perPage', 15),
         ]);
 

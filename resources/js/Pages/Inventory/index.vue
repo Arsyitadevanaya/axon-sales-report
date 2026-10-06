@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router, useRemember } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
+import Chart from 'primevue/chart';
 
 const props = defineProps({
     inventory: {
@@ -14,6 +15,9 @@ const props = defineProps({
         type: [Array, Object],
         default: () => [],
     },
+    stockBreakdown: { type: Array, default: () => [] },
+    stockTrend: { type: Array, default: () => [] },
+    filters: { type: Object, default: () => ({}) },
     kpis: {
         type: Object,
         default: () => ({}),
@@ -22,6 +26,11 @@ const props = defineProps({
 
 const search = ref('');
 const stockFilter = ref('all');
+const sortState = useRemember({ field: null, order: 1 }, 'inventory.table.sort');
+if (props.filters.sort) {
+    sortState.field = props.filters.sort;
+    sortState.order = props.filters.direction === 'desc' ? -1 : 1;
+}
 
 const sourceRows = computed(() => {
     const source = props.inventory?.data ?? props.inventory;
@@ -113,6 +122,84 @@ const decodeLabel = (label) => {
     element.innerHTML = label;
     return element.value;
 };
+const tablePt = {
+    table: { class: 'w-full border-collapse text-sm' },
+    thead: { class: 'bg-gray-50' },
+    headerRow: { class: 'border-b border-gray-200' },
+    headerCell: { class: 'whitespace-nowrap px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-gray-500' },
+    bodyRow: { class: 'border-b border-gray-100 transition-colors hover:bg-gray-50' },
+    bodyCell: { class: 'px-5 py-4 align-middle text-gray-700' },
+    emptyMessage: { class: 'px-5 py-10 text-center text-sm text-gray-400' },
+};
+const formatMonth = (month) => {
+    if (!month) return '-';
+    const [year, value] = String(month).split('-');
+    return new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' })
+        .format(new Date(Number(year), Number(value) - 1));
+};
+const stockChartData = computed(() => ({
+    labels: props.stockBreakdown.map((item) => item.productName),
+    datasets: [{
+        label: 'Units In Stock',
+        data: props.stockBreakdown.map((item) => numberValue(item.quantityInStock)),
+        backgroundColor: '#111827',
+        borderRadius: 5,
+    }],
+}));
+const stockTrendChartData = computed(() => ({
+    labels: props.stockTrend.map((item) => formatMonth(item.month)),
+    datasets: [{
+        label: 'Estimated Ending Stock',
+        data: props.stockTrend.map((item) => numberValue(item.ending_stock)),
+        borderColor: '#4b5563',
+        backgroundColor: 'rgba(75, 85, 99, 0.12)',
+        fill: true,
+        tension: 0.35,
+    }],
+}));
+const stockChartOptions = {
+    maintainAspectRatio: false,
+    indexAxis: 'y',
+    plugins: {
+        legend: { display: false },
+        tooltip: {
+            callbacks: {
+                label: (context) => `${formatNumber(context.raw)} units`,
+            },
+        },
+    },
+    scales: {
+        y: { ticks: { autoSkip: false } },
+        x: { beginAtZero: true },
+    },
+};
+const stockTrendChartOptions = {
+    maintainAspectRatio: false,
+    plugins: {
+        legend: { display: false },
+        tooltip: {
+            callbacks: {
+                label: (context) => `${formatNumber(context.raw)} units`,
+            },
+        },
+    },
+    scales: { y: { beginAtZero: true } },
+};
+const rememberSort = (event) => {
+    sortState.field = event.sortField;
+    sortState.order = event.sortOrder;
+
+    router.get(
+        route('inventory'),
+        {
+            search: search.value || undefined,
+            stock: stockFilter.value !== 'all' ? stockFilter.value : undefined,
+            sort: event.sortField,
+            direction: event.sortOrder === -1 ? 'desc' : 'asc',
+        },
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
+};
 </script>
 
 <template>
@@ -134,6 +221,33 @@ const decodeLabel = (label) => {
                         >
                             {{ card.value }}
                         </p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                    <div class="rounded-lg bg-white p-5 shadow-sm">
+                        <div class="mb-4">
+                            <h2 class="text-base font-semibold text-gray-900">Products with Highest Stock</h2>
+                            <p class="text-sm text-gray-500">Sepuluh produk dengan stok saat ini terbanyak.</p>
+                        </div>
+                        <div v-if="stockBreakdown.length" class="h-80">
+                            <Chart type="bar" :data="stockChartData" :options="stockChartOptions" class="h-full w-full" />
+                        </div>
+                        <div v-else class="flex h-80 items-center justify-center text-sm text-gray-400">
+                            Belum ada data stok.
+                        </div>
+                    </div>
+                    <div class="rounded-lg bg-white p-5 shadow-sm">
+                        <div class="mb-4">
+                            <h2 class="text-base font-semibold text-gray-900">Monthly Stock Trend</h2>
+                            <p class="text-sm text-gray-500">Estimasi stok akhir berdasarkan histori penjualan.</p>
+                        </div>
+                        <div v-if="stockTrend.length" class="h-80">
+                            <Chart type="line" :data="stockTrendChartData" :options="stockTrendChartOptions" class="h-full w-full" />
+                        </div>
+                        <div v-else class="flex h-80 items-center justify-center text-sm text-gray-400">
+                            Belum ada histori stok.
+                        </div>
                     </div>
                 </div>
 
@@ -185,7 +299,12 @@ const decodeLabel = (label) => {
                         :value="filteredRows"
                         responsive-layout="scroll"
                         striped-rows
+                        lazy
+                        :sort-field="sortState.field"
+                        :sort-order="sortState.order"
+                        :pt="tablePt"
                         class="min-w-[900px]"
+                        @sort="rememberSort"
                     >
                         <template #empty>
                             <div class="py-8 text-center text-sm text-gray-400">
@@ -208,14 +327,14 @@ const decodeLabel = (label) => {
                         </Column>
                         <Column field="productLine" header="Product Line" />
                         <Column field="productVendor" header="Vendor" />
-                        <Column header="Stock">
+                        <Column field="quantityInStock" header="Stock" sortable header-class="text-right" body-class="text-right tabular-nums">
                             <template #body="{ data }">
                                 <span class="font-semibold text-gray-900">
                                     {{ formatNumber(stockOf(data)) }}
                                 </span>
                             </template>
                         </Column>
-                        <Column header="Status">
+                        <Column header="Status" header-class="text-center" body-class="text-center">
                             <template #body="{ data }">
                                 <span
                                     class="rounded-full px-2.5 py-1 text-xs font-medium"
@@ -225,12 +344,12 @@ const decodeLabel = (label) => {
                                 </span>
                             </template>
                         </Column>
-                        <Column header="Buy Price">
+                        <Column field="buyPrice" header="Buy Price" sortable header-class="text-right" body-class="text-right tabular-nums">
                             <template #body="{ data }">
                                 {{ formatCurrency(data.buyPrice ?? data.buy_price) }}
                             </template>
                         </Column>
-                        <Column header="MSRP">
+                        <Column field="MSRP" header="MSRP" sortable header-class="text-right" body-class="text-right tabular-nums">
                             <template #body="{ data }">
                                 {{ formatCurrency(data.MSRP ?? data.msrp) }}
                             </template>

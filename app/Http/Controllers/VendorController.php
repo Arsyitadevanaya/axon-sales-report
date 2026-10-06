@@ -15,6 +15,8 @@ class VendorController extends Controller
     {
         $data = $this->query->vendors([
             'search' => $request->string('search')->trim()->toString() ?: null,
+            'sort' => $request->string('sort')->trim()->toString() ?: null,
+            'direction' => $request->string('direction')->trim()->toString() ?: null,
             'perPage' => $request->integer('perPage', 15),
         ]);
 
