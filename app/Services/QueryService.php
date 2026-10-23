@@ -148,7 +148,7 @@ class QueryService
                         ->orWhere('productScale', 'like', "%{$search}%");
                 });
             })
-            ->when($productLine !== '', fn ($query) => $query->where('productLine', $productLine))
+            ->when($productLine !== '', fn($query) => $query->where('productLine', $productLine))
             ->orderBy($sortColumn, $sortDirection)
             ->paginate($perPage)
             ->withQueryString();
@@ -203,7 +203,7 @@ class QueryService
         $sortDirection = in_array($direction, ['asc', 'desc'], true) ? $direction : 'asc';
 
         $vendors = Vendor::query()
-            ->when($search !== '', fn ($query) => $query->where('productVendor', 'like', "%{$search}%"))
+            ->when($search !== '', fn($query) => $query->where('productVendor', 'like', "%{$search}%"))
             ->select('productVendor AS vendor')
             ->selectRaw('COUNT(*) AS products_count')
             ->selectRaw('COALESCE(SUM(quantityInStock), 0) AS total_stock')
@@ -272,8 +272,8 @@ class QueryService
                         ->orWhere('productLine', 'like', "%{$search}%");
                 });
             })
-            ->when($stock === 'low', fn ($query) => $query->whereBetween('quantityInStock', [1, 20]))
-            ->when($stock === 'out', fn ($query) => $query->where('quantityInStock', 0))
+            ->when($stock === 'low', fn($query) => $query->whereBetween('quantityInStock', [1, 20]))
+            ->when($stock === 'out', fn($query) => $query->where('quantityInStock', 0))
             ->orderBy($sortColumn, $sortDirection)
             ->orderBy('productName')
             ->paginate($perPage)
@@ -338,68 +338,97 @@ class QueryService
      *
      * @return array{total_customers: int, total_orders: int, total_revenue: float, avg_order_value: float}
      */
-    public function kpis(): array
+
+    public function dashboardYears(): array
     {
-        $totalRevenue = (float) DB::table('orderdetails')
+        return DB::table('orders')
+            ->selectRaw('YEAR(orderDate) AS year')
+            ->whereNotNull('orderDate')
+            ->distinct()
+            ->orderByDesc('year')
+            ->pluck('year')
+            ->map(fn($year) => (int) $year)
+            ->toArray();
+    }
+
+    public function kpis(?int $year = null): array
+    {
+        $orders = Order::query()
+            ->when($year, fn($query) => $query->whereYear('orderDate', $year));
+
+        $totalOrders = (clone $orders)->count();
+
+        $totalRevenue = (float) DB::table('orders')
+            ->join('orderdetails', 'orders.orderNumber', '=', 'orderdetails.orderNumber')
+            ->when($year, fn($query) => $query->whereYear('orders.orderDate', $year))
             ->selectRaw('COALESCE(SUM(quantityOrdered * priceEach), 0) AS revenue')
             ->value('revenue');
 
-        $totalOrders = (int) Order::query()->count();
+        $totalCustomers = (clone $orders)
+            ->distinct()
+            ->count('customerNumber');
 
         return [
-            'total_customers' => (int) Customer::query()->count(),
+            'total_customers' => (int) $totalCustomers,
             'total_orders' => $totalOrders,
             'total_revenue' => round($totalRevenue, 2),
             'avg_order_value' => $totalOrders > 0 ? round($totalRevenue / $totalOrders, 2) : 0.0,
         ];
     }
 
-    public function salesTrend(): array{
-        return DB::table('orders')
-        ->join('orderdetails', 'orders.orderNumber', '=', 'orderdetails.orderNumber')
-        ->selectRaw("DATE_FORMAT(orders.orderDate, '%Y-%m') AS month")
-        ->selectRaw('SUM(orderdetails.quantityOrdered * orderdetails.priceEach) AS revenue')
-        ->groupByRaw("DATE_FORMAT(orders.orderDate, '%Y-%m')")
-        ->orderBy('month')
-        ->get()
-        ->map(fn ($item) => [
-            'month' => $item->month,
-            'revenue' => round((float) $item->revenue, 2),
-        ])
-        ->toArray();
-    }
-
-    public function orderTrend(): array
+    public function salesTrend(?int $year = null): array
     {
         return DB::table('orders')
+            ->join('orderdetails', 'orders.orderNumber', '=', 'orderdetails.orderNumber')
+            ->when($year, fn($query) => $query->whereYear('orders.orderDate', $year))
+            ->selectRaw("DATE_FORMAT(orders.orderDate, '%Y-%m') AS month")
+            ->selectRaw('SUM(orderdetails.quantityOrdered * orderdetails.priceEach) AS revenue')
+            ->groupByRaw("DATE_FORMAT(orders.orderDate, '%Y-%m')")
+            ->orderBy('month')
+            ->get()
+            ->map(fn($item) => [
+                'month' => $item->month,
+                'revenue' => round((float) $item->revenue, 2),
+            ])
+            ->toArray();
+    }
+
+    public function orderTrend(?int $year = null): array
+    {
+        return DB::table('orders')
+            ->when($year, fn($query) => $query->whereYear('orderDate', $year))
             ->selectRaw("DATE_FORMAT(orderDate, '%Y-%m') AS month")
             ->selectRaw('COUNT(*) AS total_orders')
             ->groupByRaw("DATE_FORMAT(orderDate, '%Y-%m')")
             ->orderBy('month')
             ->get()
-            ->map(fn ($item) => [
+            ->map(fn($item) => [
                 'month' => $item->month,
                 'total_orders' => (int) $item->total_orders,
             ])
             ->toArray();
     }
 
-    public function orderStatus(): array
+    public function orderStatus(?int $year = null): array
     {
         return DB::table('orders')
+            ->when(
+                $year,
+                fn($query) => $query->whereYear('orderDate', $year)
+            )
             ->select('status')
             ->selectRaw('COUNT(*) AS total')
             ->groupBy('status')
             ->orderByDesc('total')
             ->get()
-            ->map(fn ($item) => [
+            ->map(fn($item) => [
                 'status' => $item->status,
                 'total' => (int) $item->total,
             ])
             ->toArray();
     }
 
-    public function topProducts(): array
+    public function topProducts(?int $year = null): array
     {
         return DB::table('orderdetails')
             ->join(
@@ -408,16 +437,21 @@ class QueryService
                 '=',
                 'products.productCode'
             )
-            ->select(
-                'products.productName'
+            ->join(
+                'orders',
+                'orderdetails.orderNumber',
+                '=',
+                'orders.orderNumber'
             )
+            ->when($year, fn($query) => $query->whereYear('orders.orderDate', $year))
+            ->select('products.productName')
             ->selectRaw('SUM(orderdetails.quantityOrdered) AS total_quantity')
             ->selectRaw('SUM(orderdetails.quantityOrdered * orderdetails.priceEach) AS revenue')
             ->groupBy('products.productCode', 'products.productName')
             ->orderByDesc('revenue')
             ->limit(5)
             ->get()
-            ->map(fn ($item) => [
+            ->map(fn($item) => [
                 'product_name' => $item->productName,
                 'total_quantity' => (int) $item->total_quantity,
                 'revenue' => (float) $item->revenue,
@@ -449,7 +483,7 @@ class QueryService
             ->groupByRaw("DATE_FORMAT(paymentDate, '%Y-%m')")
             ->orderBy('month')
             ->get()
-            ->map(fn ($item) => [
+            ->map(fn($item) => [
                 'month' => $item->month,
                 'total_amount' => round((float) $item->total_amount, 2),
             ])
@@ -464,7 +498,7 @@ class QueryService
             ->groupByRaw("DATE_FORMAT(paymentDate, '%Y-%m')")
             ->orderBy('month')
             ->get()
-            ->map(fn ($item) => [
+            ->map(fn($item) => [
                 'month' => $item->month,
                 'total_transactions' => (int) $item->total_transactions,
             ])
@@ -472,7 +506,7 @@ class QueryService
     }
 
     public function fulfillmentKpis(): array
-        {
+    {
         $totalOrders = (int) DB::table('orders')->count();
 
         $shippedOrders = (int) DB::table('orders')
@@ -491,22 +525,22 @@ class QueryService
     }
 
     public function fulfillmentStatus(): array
-        {
+    {
         return DB::table('orders')
             ->select('status')
             ->selectRaw('COUNT(*) AS total')
             ->groupBy('status')
             ->orderByDesc('total')
             ->get()
-            ->map(fn ($item) => [
+            ->map(fn($item) => [
                 'status' => $item->status,
                 'total' => (int) $item->total,
             ])
             ->toArray();
-        }
+    }
 
     public function shipmentTrend(): array
-        {
+    {
         return DB::table('orders')
             ->whereNotNull('shippedDate')
             ->selectRaw("DATE_FORMAT(shippedDate, '%Y-%m') AS month")
@@ -514,87 +548,89 @@ class QueryService
             ->groupByRaw("DATE_FORMAT(shippedDate, '%Y-%m')")
             ->orderBy('month')
             ->get()
-            ->map(fn ($item) => [
+            ->map(fn($item) => [
                 'month' => $item->month,
                 'total_shipments' => (int) $item->total_shipments,
             ])
             ->toArray();
-        }
-
-    public function orderDetail(int $orderNumber): ?array
-        {
-    $order = DB::table('orders')
-        ->join(
-            'customers',
-            'orders.customerNumber',
-            '=',
-            'customers.customerNumber'
-        )
-        ->where('orders.orderNumber', $orderNumber)
-        ->select(
-            'orders.orderNumber',
-            'orders.orderDate',
-            'orders.requiredDate',
-            'orders.shippedDate',
-            'orders.status',
-            'orders.comments',
-            'customers.customerName'
-        )
-        ->first();
-
-    if (!$order) {
-        return null;
     }
 
-    $items = DB::table('orderdetails')
-        ->join(
-            'products',
-            'orderdetails.productCode',
-            '=',
-            'products.productCode'
-        )
-        ->where('orderdetails.orderNumber', $orderNumber)
-        ->select(
-            'orderdetails.productCode',
-            'products.productName',
-            'orderdetails.quantityOrdered',
-            'orderdetails.priceEach',
-            'orderdetails.orderLineNumber'
-        )
-        ->orderBy('orderdetails.orderLineNumber')
-        ->get()
-        ->map(fn ($item) => [
-            'product_code' => $item->productCode,
-            'product_name' => $item->productName,
-            'quantity_ordered' => (int) $item->quantityOrdered,
-            'price_each' => (float) $item->priceEach,
-            'subtotal' => round(
-                (int) $item->quantityOrdered * (float) $item->priceEach,
+    public function orderDetail(int $orderNumber): ?array
+    {
+        $order = DB::table('orders')
+            ->join(
+                'customers',
+                'orders.customerNumber',
+                '=',
+                'customers.customerNumber'
+            )
+            ->where('orders.orderNumber', $orderNumber)
+            ->select(
+                'orders.orderNumber',
+                'orders.orderDate',
+                'orders.requiredDate',
+                'orders.shippedDate',
+                'orders.status',
+                'orders.comments',
+                'customers.customerName'
+            )
+            ->first();
+
+        if (!$order) {
+            return null;
+        }
+
+        $items = DB::table('orderdetails')
+            ->join(
+                'products',
+                'orderdetails.productCode',
+                '=',
+                'products.productCode'
+            )
+            ->where('orderdetails.orderNumber', $orderNumber)
+            ->select(
+                'orderdetails.productCode',
+                'products.productName',
+                'orderdetails.quantityOrdered',
+                'orderdetails.priceEach',
+                'orderdetails.orderLineNumber'
+            )
+            ->orderBy('orderdetails.orderLineNumber')
+            ->get()
+            ->map(fn($item) => [
+                'product_code' => $item->productCode,
+                'product_name' => $item->productName,
+                'quantity_ordered' => (int) $item->quantityOrdered,
+                'price_each' => (float) $item->priceEach,
+                'subtotal' => round(
+                    (int) $item->quantityOrdered * (float) $item->priceEach,
+                    2
+                ),
+            ])
+            ->toArray();
+
+        return [
+            'order' => [
+                'order_number' => $order->orderNumber,
+                'order_date' => $order->orderDate,
+                'required_date' => $order->requiredDate,
+                'shipped_date' => $order->shippedDate,
+                'status' => $order->status,
+                'comments' => $order->comments,
+                'customer_name' => $order->customerName,
+            ],
+            'items' => $items,
+            'total_amount' => round(
+                collect($items)->sum('subtotal'),
                 2
             ),
-        ])
-        ->toArray();
+        ];
+    }
 
-    return [
-        'order' => [
-            'order_number' => $order->orderNumber,
-            'order_date' => $order->orderDate,
-            'required_date' => $order->requiredDate,
-            'shipped_date' => $order->shippedDate,
-            'status' => $order->status,
-            'comments' => $order->comments,
-            'customer_name' => $order->customerName,
-        ],
-        'items' => $items,
-        'total_amount' => round(
-            collect($items)->sum('subtotal'),
-            2
-        ),
-    ];
-}
-        public function orderDetails(): array
+
+    public function orderDetails(int $perPage = 10, ?string $search = null)
     {
-        return DB::table('orders')
+        $query = DB::table('orders')
             ->join(
                 'customers',
                 'orders.customerNumber',
@@ -608,49 +644,60 @@ class QueryService
                 'orders.shippedDate',
                 'orders.status',
                 'customers.customerName'
-            )
-            ->orderByDesc('orders.orderDate')
-            ->get()
-            ->map(function ($order) {
-                $items = DB::table('orderdetails')
-                    ->join(
-                        'products',
-                        'orderdetails.productCode',
-                        '=',
-                        'products.productCode'
-                    )
-                    ->where('orderdetails.orderNumber', $order->orderNumber)
-                    ->select(
-                        'products.productName',
-                        'orderdetails.quantityOrdered',
-                        'orderdetails.priceEach'
-                    )
-                    ->get()
-                    ->map(fn ($item) => [
-                        'product_name' => $item->productName,
-                        'quantity' => (int) $item->quantityOrdered,
-                        'price' => (float) $item->priceEach,
-                        'subtotal' => (float) (
-                            $item->quantityOrdered * $item->priceEach
-                        ),
-                    ])
-                    ->toArray();
+            );
 
-                return [
-                    'order_number' => (int) $order->orderNumber,
-                    'order_date' => $order->orderDate,
-                    'required_date' => $order->requiredDate,
-                    'shipped_date' => $order->shippedDate,
-                    'status' => $order->status,
-                    'customer_name' => $order->customerName,
-                    'items' => $items,
-                    'total_amount' => array_sum(
-                        array_column($items, 'subtotal')
+        if ($search !== null && $search !== '') {
+            $query->where('orders.orderNumber', 'like', '%' . $search . '%');
+        }
+
+        $orders = $query
+            ->orderByDesc('orders.orderDate')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $orders->getCollection()->transform(function ($order) {
+            $items = DB::table('orderdetails')
+                ->join(
+                    'products',
+                    'orderdetails.productCode',
+                    '=',
+                    'products.productCode'
+                )
+                ->where('orderdetails.orderNumber', $order->orderNumber)
+                ->select(
+                    'products.productName',
+                    'orderdetails.quantityOrdered',
+                    'orderdetails.priceEach'
+                )
+                ->get()
+                ->map(fn($item) => [
+                    'product_name' => $item->productName,
+                    'quantity' => (int) $item->quantityOrdered,
+                    'price' => (float) $item->priceEach,
+                    'subtotal' => (float) (
+                        $item->quantityOrdered * $item->priceEach
                     ),
-                ];
-            })
-            ->toArray();
+                ])
+                ->toArray();
+
+            return [
+                'order_number' => (int) $order->orderNumber,
+                'order_date' => $order->orderDate,
+                'required_date' => $order->requiredDate,
+                'shipped_date' => $order->shippedDate,
+                'status' => $order->status,
+                'customer_name' => $order->customerName,
+                'items' => $items,
+                'total_amount' => array_sum(
+                    array_column($items, 'subtotal')
+                ),
+            ];
+        });
+
+        return $orders;
     }
+
+
 
     /**
      * Data agregat untuk chart halaman customer (bar / pie / line).
@@ -721,7 +768,7 @@ class QueryService
         $totalSpent = (float) $orders->sum('order_total');
         $totalOrders = $orders->count();
         $creditLimit = (float) $customer->creditLimit;
-        $orderDates = $orders->map(fn (Order $order) => $order->orderDate)->sort();
+        $orderDates = $orders->map(fn(Order $order) => $order->orderDate)->sort();
 
         return [
             'customer' => [
@@ -738,7 +785,7 @@ class QueryService
                 'country' => $customer->country,
                 'creditLimit' => round($creditLimit, 2),
                 'salesRep' => $customer->salesRep === null ? null : [
-                    'name' => trim($customer->salesRep->firstName.' '.$customer->salesRep->lastName),
+                    'name' => trim($customer->salesRep->firstName . ' ' . $customer->salesRep->lastName),
                     'jobTitle' => $customer->salesRep->jobTitle,
                     'email' => $customer->salesRep->email,
                     'officeCode' => $customer->salesRep->officeCode,
@@ -757,7 +804,7 @@ class QueryService
                     ? round(min($totalSpent / $creditLimit, 1) * 100, 1)
                     : null,
             ],
-            'orders' => $orders->map(fn (Order $order) => [
+            'orders' => $orders->map(fn(Order $order) => [
                 'orderNumber' => $order->orderNumber,
                 'orderDate' => $order->orderDate?->format('Y-m-d'),
                 'requiredDate' => $order->requiredDate?->format('Y-m-d'),
@@ -916,7 +963,7 @@ class QueryService
             'offices' => Office::query()
                 ->orderBy('officeCode')
                 ->get(['officeCode', 'city', 'country', 'territory'])
-                ->map(fn (Office $office) => [
+                ->map(fn(Office $office) => [
                     'value' => (string) $office->officeCode,
                     'label' => "{$office->officeCode} — {$office->city}, {$office->country}",
                     'city' => (string) $office->city,
@@ -927,8 +974,8 @@ class QueryService
                 ->orderBy('territory')
                 ->distinct()
                 ->pluck('territory')
-                ->filter(fn ($territory) => $territory !== null && $territory !== '')
-                ->map(fn ($territory) => (string) $territory)
+                ->filter(fn($territory) => $territory !== null && $territory !== '')
+                ->map(fn($territory) => (string) $territory)
                 ->values()
                 ->all(),
         ];
@@ -998,12 +1045,12 @@ class QueryService
         $totalRevenue = (float) ($orderStats->total_revenue ?? 0);
         $totalOrders = (int) ($orderStats->total_orders ?? 0);
         $customerCount = $customers->count();
-        $creditLimit = (float) $customers->sum(fn (Customer $customer) => (float) $customer->creditLimit);
+        $creditLimit = (float) $customers->sum(fn(Customer $customer) => (float) $customer->creditLimit);
 
         return [
             'rep' => [
                 'employeeNumber' => $rep->employeeNumber,
-                'name' => trim($rep->firstName.' '.$rep->lastName),
+                'name' => trim($rep->firstName . ' ' . $rep->lastName),
                 'firstName' => $rep->firstName,
                 'lastName' => $rep->lastName,
                 'jobTitle' => $rep->jobTitle,
@@ -1017,7 +1064,7 @@ class QueryService
                     'phone' => $rep->office->phone,
                 ],
                 'manager' => $rep->manager === null ? null : [
-                    'name' => trim($rep->manager->firstName.' '.$rep->manager->lastName),
+                    'name' => trim($rep->manager->firstName . ' ' . $rep->manager->lastName),
                     'jobTitle' => $rep->manager->jobTitle,
                     'email' => $rep->manager->email,
                 ],
@@ -1038,7 +1085,7 @@ class QueryService
                 'first_order_date' => $orderStats->first_order_date ?? null,
                 'last_order_date' => $orderStats->last_order_date ?? null,
             ],
-            'customers' => $customers->map(fn (Customer $customer) => [
+            'customers' => $customers->map(fn(Customer $customer) => [
                 'customerNumber' => $customer->customerNumber,
                 'customerName' => $customer->customerName,
                 'city' => $customer->city,
@@ -1047,7 +1094,7 @@ class QueryService
                 'orders_count' => (int) $customer->getAttribute('orders_count'),
                 'total_spent' => round((float) $customer->getAttribute('total_spent'), 2),
             ])->all(),
-            'top_products' => $topProducts->map(fn ($product) => [
+            'top_products' => $topProducts->map(fn($product) => [
                 'productCode' => $product->productCode,
                 'productName' => $product->productName,
                 'productLine' => $product->productLine,
@@ -1078,9 +1125,9 @@ class QueryService
             ->get();
 
         return [
-            'labels' => $rows->map(fn (Employee $row) => (string) $row->getAttribute('label'))->all(),
+            'labels' => $rows->map(fn(Employee $row) => (string) $row->getAttribute('label'))->all(),
             'data' => $rows
-                ->map(fn (Employee $row) => round((float) $row->getAttribute('total'), 2))
+                ->map(fn(Employee $row) => round((float) $row->getAttribute('total'), 2))
                 ->all(),
         ];
     }
@@ -1104,8 +1151,8 @@ class QueryService
             ->get();
 
         return [
-            'labels' => $rows->map(fn (Employee $row) => (string) $row->getAttribute('label'))->all(),
-            'data' => $rows->map(fn (Employee $row) => (int) $row->getAttribute('total'))->all(),
+            'labels' => $rows->map(fn(Employee $row) => (string) $row->getAttribute('label'))->all(),
+            'data' => $rows->map(fn(Employee $row) => (int) $row->getAttribute('total'))->all(),
         ];
     }
 
@@ -1136,9 +1183,9 @@ class QueryService
             ->get();
 
         return [
-            'labels' => $rows->map(fn (Employee $row) => (string) $row->getAttribute('label'))->all(),
+            'labels' => $rows->map(fn(Employee $row) => (string) $row->getAttribute('label'))->all(),
             'data' => $rows
-                ->map(fn (Employee $row) => round((float) $row->getAttribute('total'), 2))
+                ->map(fn(Employee $row) => round((float) $row->getAttribute('total'), 2))
                 ->all(),
         ];
     }
@@ -1162,9 +1209,9 @@ class QueryService
             ->get();
 
         return [
-            'labels' => $rows->map(fn ($row) => (string) $row->productLine)->all(),
+            'labels' => $rows->map(fn($row) => (string) $row->productLine)->all(),
             'data' => $rows
-                ->map(fn ($row) => round((float) $row->getAttribute('total'), 2))
+                ->map(fn($row) => round((float) $row->getAttribute('total'), 2))
                 ->all(),
         ];
     }
@@ -1186,8 +1233,8 @@ class QueryService
             ->get();
 
         return [
-            'labels' => $rows->map(fn (Order $row) => (string) $row->status)->all(),
-            'data' => $rows->map(fn (Order $row) => (int) $row->getAttribute('total'))->all(),
+            'labels' => $rows->map(fn(Order $row) => (string) $row->status)->all(),
+            'data' => $rows->map(fn(Order $row) => (int) $row->getAttribute('total'))->all(),
         ];
     }
 
@@ -1222,11 +1269,11 @@ class QueryService
         return [
             'labels' => $months,
             'orders' => array_map(
-                fn (string $month): int => $ordersByMonth[$month]['orders'] ?? 0,
+                fn(string $month): int => $ordersByMonth[$month]['orders'] ?? 0,
                 $months,
             ),
             'revenue' => array_map(
-                fn (string $month): float => round($ordersByMonth[$month]['revenue'] ?? 0.0, 2),
+                fn(string $month): float => round($ordersByMonth[$month]['revenue'] ?? 0.0, 2),
                 $months,
             ),
         ];
@@ -1314,8 +1361,8 @@ class QueryService
             ->get();
 
         return [
-            'labels' => $rows->map(fn (Customer $row) => (string) $row->country)->all(),
-            'data' => $rows->map(fn (Customer $row) => (int) $row->getAttribute('total'))->all(),
+            'labels' => $rows->map(fn(Customer $row) => (string) $row->country)->all(),
+            'data' => $rows->map(fn(Customer $row) => (int) $row->getAttribute('total'))->all(),
         ];
     }
 
@@ -1348,7 +1395,7 @@ class QueryService
             $buckets[(string) $segment->getAttribute('segment')] = (int) $segment->getAttribute('total');
         }
 
-        $buckets = array_filter($buckets, fn (int $total) => $total > 0);
+        $buckets = array_filter($buckets, fn(int $total) => $total > 0);
 
         return [
             'labels' => array_keys($buckets),
@@ -1394,9 +1441,9 @@ class QueryService
             ->get();
 
         return [
-            'labels' => $rows->map(fn (Customer $row) => (string) $row->customerName)->all(),
+            'labels' => $rows->map(fn(Customer $row) => (string) $row->customerName)->all(),
             'data' => $rows
-                ->map(fn (Customer $row) => round((float) $row->getAttribute('total_spent'), 2))
+                ->map(fn(Customer $row) => round((float) $row->getAttribute('total_spent'), 2))
                 ->all(),
         ];
     }
@@ -1451,18 +1498,18 @@ class QueryService
             'order_trend' => [
                 'labels' => $months,
                 'orders' => array_map(
-                    fn (string $month): int => $ordersByMonth[$month]['orders'] ?? 0,
+                    fn(string $month): int => $ordersByMonth[$month]['orders'] ?? 0,
                     $months,
                 ),
                 'revenue' => array_map(
-                    fn (string $month): float => round($ordersByMonth[$month]['revenue'] ?? 0.0, 2),
+                    fn(string $month): float => round($ordersByMonth[$month]['revenue'] ?? 0.0, 2),
                     $months,
                 ),
             ],
             'customer_growth' => [
                 'labels' => $months,
                 'data' => array_map(
-                    fn (string $month): int => $growthByMonth[$month] ?? 0,
+                    fn(string $month): int => $growthByMonth[$month] ?? 0,
                     $months,
                 ),
             ],
@@ -1480,8 +1527,8 @@ class QueryService
         $top = $rows->take($limit);
         $rest = $rows->slice($limit);
 
-        $labels = $top->map(fn ($row) => (string) $row->getAttribute('label'))->all();
-        $data = $top->map(fn ($row) => (int) $row->getAttribute('total'))->all();
+        $labels = $top->map(fn($row) => (string) $row->getAttribute('label'))->all();
+        $data = $top->map(fn($row) => (int) $row->getAttribute('total'))->all();
 
         if ($rest->isNotEmpty()) {
             $labels[] = 'Lainnya';
@@ -1556,7 +1603,7 @@ class QueryService
 
         while ($cursor <= $last && count($range) < self::MAX_MONTHS) {
             $range[] = $cursor;
-            $cursor = date('Y-m', strtotime($cursor.'-01 +1 month'));
+            $cursor = date('Y-m', strtotime($cursor . '-01 +1 month'));
         }
 
         return $range;
