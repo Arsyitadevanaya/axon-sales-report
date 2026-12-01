@@ -74,9 +74,6 @@ services:
     depends_on:
       php:
         condition: service_healthy
-      # Tunggu build aset selesai sukses dulu. Kalau build gagal, nginx TIDAK
-      # start — deploy berhenti dengan jelas, bukan menyisakan halaman yang
-      # meminta /build/manifest.json yang belum ada.
       node:
         condition: service_completed_successfully
     ports:
@@ -108,8 +105,6 @@ services:
     volumes: *app-volumes
     working_dir: /var/www/html
     user: "${DOCKER_UID:-1000}:${DOCKER_GID:-1000}"
-    # Job gagal 3x masuk tabel failed_jobs, bukan looping tanpa henti.
-    # Naikkan --timeout bila ada ekspor laporan besar.
     command:
       - php
       - artisan

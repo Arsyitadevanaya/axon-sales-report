@@ -109,12 +109,6 @@ help:
 	@echo "    admin@axon.test / analyst@axon.test / viewer@axon.test"
 	@echo ""
 
-# -----------------------------------------------------------------------------
-#  Jaga: .env wajib ada dan wajib MySQL.
-#  Ini dicek karena .env.example bawaan memakai sqlite. Kalau terlupa diubah,
-#  migration jalan di SQLite sementara dataset ada di MySQL, dan semua chart
-#  akan kosong tanpa error yang jelas.
-# -----------------------------------------------------------------------------
 check:
 	@if [ ! -f .env ]; then \
 		echo "[FAIL] .env belum ada."; \
@@ -129,29 +123,11 @@ check:
 	fi
 	@echo "[OK] .env memakai MySQL"
 
-# -----------------------------------------------------------------------------
 install: check
 	composer install
 	npm install
 	@grep -qE '^APP_KEY=.+' .env || php artisan key:generate
 
-# -----------------------------------------------------------------------------
-#  Import dataset.
-#
-#  PENTING: dump hanya aman diimport ke database yang belum punya 8 tabel
-#  dataset. Di dalam dump, tabel 'employees' dibuat lebih dulu (L305) dan
-#  menunjuk FK ke 'offices' yang baru dibuat di L375. Kalau 'offices' sudah
-#  ada dari import sebelumnya dan charset-nya sudah utf8mb4, FK latin1 ke
-#  utf8mb4 itu ditolak MySQL dengan:
-#      ERROR 3780 ... in foreign key constraint 'employees_ibfk_2'
-#      are incompatible
-#
-#  Karena itu 8 tabel dataset dihapus lebih dulu, dengan urutan anak dulu.
-#  Tabel aplikasi (users, cache, dll) tidak disentuh.
-#
-#  Setelah import, charset masih latin1. Diubah ke utf8mb4 oleh migration
-#  000002, atau oleh 'make fix' bila import diulang.
-# -----------------------------------------------------------------------------
 import:
 	@test -f '$(DUMP)' || { echo "[FAIL] $(DUMP) tidak ditemukan"; exit 1; }
 	@echo "[==> ] Mengosongkan 8 tabel dataset"
@@ -170,13 +146,6 @@ verify:
 		exit 1; \
 	fi
 
-# -----------------------------------------------------------------------------
-#  Urutan penting: import dulu, baru migrate.
-#  Dump masuk sebagai latin1, lalu migration 000002 yang mengubah ke utf8mb4.
-#  Kalau 'import' diulang, tabel kembali jadi latin1 tapi 'migrate' tidak
-#  mengulang migration yang sudah tercatat. Karena itu 'setup' selalu
-#  menutup dengan 'fix', yang menjalankan TRIM + konversi charset ulang.
-# -----------------------------------------------------------------------------
 migrate:
 	php artisan migrate --force
 
@@ -193,7 +162,6 @@ setup: install import migrate seed fix quality
 	@echo ""
 	@echo "[OK] Setup selesai. Jalankan 'make dev'."
 
-# -----------------------------------------------------------------------------
 dev:
 	@echo ""
 	@echo "  Server  : http://localhost:8000"
@@ -209,19 +177,6 @@ clean:
 	php artisan optimize:clear
 	rm -rf public/build node_modules/.vite
 	@echo "[OK] Cache dan build artifact dibersihkan."
-
-# =============================================================================
-#  Docker development (varian docker-compose.yml)
-#
-#  TIDAK butuh .env.production — cukup .env biasa (copy .env.example .env).
-#  Dipanggil .github/workflows/deploy.yml untuk branch development. Untuk
-#  menunjukan hasil di laptop: make deploy-dev lalu buka http://localhost:8000
-#  (login admin@axon.test / password).
-#
-#  `deploy-dev` menjalankan container `node` yang build aset frontend sekali
-#  lalu selesai. Nginx (`web`) menunggu build itu sukses, jadi kalau build
-#  gagal halaman tidak pernah muncul dengan aset setengah jadi.
-# =============================================================================
 
 deploy-dev:
 	@test -f '.env' || { \
