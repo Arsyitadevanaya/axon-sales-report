@@ -462,6 +462,18 @@ const dualAxisOptions = {
     },
 };
 
+const dtPt = {
+    table: { class: 'w-full min-w-[820px]' },
+    headerRow: { class: 'bg-gray-50 text-left' },
+    headerCell: {
+        class: 'px-4 py-3 text-xs font-medium uppercase tracking-wide text-gray-500',
+    },
+    bodyRow: { class: 'border-t border-gray-100 hover:bg-gray-50/50' },
+    bodyCell: { class: 'px-4 py-3 text-sm text-gray-600 align-top' },
+    paginator: { class: 'hidden' },
+    emptyMessage: { class: 'px-4 py-10 text-center text-sm text-gray-400' },
+};
+
 const paginationLinkLabel = (label) => {
     if (label === '&laquo; Previous') return 'Sebelumnya';
     if (label === 'Next &raquo;') return 'Selanjutnya';
@@ -574,7 +586,7 @@ onBeforeUnmount(() => {
     <Head title="Sales Rep" />
 
     <AuthenticatedLayout>
-        <div class="py-6 sm:py-8">
+        <div class="py-8">
             <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
                 <!-- KPI Cards -->
                 <section>
@@ -587,7 +599,7 @@ onBeforeUnmount(() => {
                             <p class="text-xs font-medium uppercase tracking-wide text-gray-500">
                                 {{ card.label }}
                             </p>
-                            <p class="mt-2 text-2xl font-semibold tabular-nums text-gray-900">
+                            <p class="mt-2 text-2xl font-semibold text-gray-900">
                                 {{ card.value }}
                             </p>
                             <p v-if="card.hint" class="mt-1 text-xs text-gray-500">
@@ -749,9 +761,11 @@ onBeforeUnmount(() => {
                         </div>
                     </div>
 
-                    <DataTable :value="reps.data" dataKey="employeeNumber">
+                    <DataTable :value="reps.data" :pt="dtPt" dataKey="employeeNumber">
                         <template #empty>
-                            Tidak ada sales rep yang cocok dengan filter ini.
+                            <p class="px-4 py-10 text-center text-sm text-gray-400">
+                                Tidak ada sales rep yang cocok dengan filter ini.
+                            </p>
                         </template>
 
                         <Column field="employeeNumber" header="#">
@@ -798,7 +812,7 @@ onBeforeUnmount(() => {
                             </template>
                         </Column>
 
-                        <Column field="customers_count" header="Customer" header-class="text-right" body-class="text-right tabular-nums">
+                        <Column field="customers_count" header="Customer">
                             <template #body="{ data }">
                                 <span class="font-medium text-gray-900">
                                     {{ data.customers_count }}
@@ -806,13 +820,13 @@ onBeforeUnmount(() => {
                             </template>
                         </Column>
 
-                        <Column field="orders_count" header="Orders" header-class="text-right" body-class="text-right tabular-nums">
+                        <Column field="orders_count" header="Orders">
                             <template #body="{ data }">
                                 {{ data.orders_count }}
                             </template>
                         </Column>
 
-                        <Column field="total_revenue" header="Total Revenue" header-class="text-right" body-class="text-right tabular-nums">
+                        <Column field="total_revenue" header="Total Revenue">
                             <template #body="{ data }">
                                 <span class="font-medium text-gray-900">
                                     {{ formatCurrency(data.total_revenue) }}
@@ -829,7 +843,7 @@ onBeforeUnmount(() => {
                             </template>
                         </Column>
 
-                        <Column header="Aksi" header-class="text-right" body-class="text-right">
+                        <Column header="Aksi">
                             <template #body="{ data }">
                                 <button
                                     type="button"
@@ -847,7 +861,7 @@ onBeforeUnmount(() => {
                     <!-- Pagination -->
                     <nav
                         v-if="reps.last_page > 1"
-                        class="flex flex-wrap items-center justify-end gap-1 border-t border-gray-100 px-5 py-3.5"
+                        class="mt-4 flex flex-wrap items-center justify-end gap-1 px-6 pb-4"
                         aria-label="Pagination"
                     >
                         <component
@@ -856,7 +870,7 @@ onBeforeUnmount(() => {
                             :key="index"
                             :href="link.url || undefined"
                             preserve-scroll
-                            class="rounded-md px-3 py-1.5 text-xs"
+                            class="rounded-md px-3 py-1.5 text-sm"
                             :class="
                                 link.active
                                     ? 'bg-gray-900 font-medium text-white'

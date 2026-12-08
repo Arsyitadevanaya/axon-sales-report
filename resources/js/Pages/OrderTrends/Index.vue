@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import ChartCard from '@/Components/ChartCard.vue';
 import { Head } from '@inertiajs/vue3';
+import Chart from 'primevue/chart';
 import { computed } from 'vue';
 
 const props = defineProps({
@@ -15,61 +15,48 @@ const props = defineProps({
     },
 });
 
-const formatNumber = (value) => new Intl.NumberFormat('en-US').format(Number(value) || 0);
-
-const statusColors = {
-    Shipped: '#10b981',
-    Resolved: '#06b6d4',
-    'In Process': '#f59e0b',
-    'On Hold': '#f97316',
-    Disputed: '#ef4444',
-    Cancelled: '#64748b',
-};
-
 const totalOrders = computed(() =>
-    props.orderStatus.reduce((total, item) => total + (Number(item.total) || 0), 0),
+    props.orderStatus.reduce((total, item) => total + item.total, 0)
 );
 
-const shippedOrders = computed(
-    () => props.orderStatus.find((item) => item.status === 'Shipped')?.total ?? 0,
+const shippedOrders = computed(() =>
+    props.orderStatus.find((item) => item.status === 'Shipped')?.total ?? 0
 );
 
-const cancelledOrders = computed(
-    () => props.orderStatus.find((item) => item.status === 'Cancelled')?.total ?? 0,
+const cancelledOrders = computed(() =>
+    props.orderStatus.find((item) => item.status === 'Cancelled')?.total ?? 0
 );
 
-const inProcessOrders = computed(
-    () => props.orderStatus.find((item) => item.status === 'In Process')?.total ?? 0,
+const inProcessOrders = computed(() =>
+    props.orderStatus.find((item) => item.status === 'In Process')?.total ?? 0
 );
-
-const kpiCards = computed(() => [
-    { label: 'Total Orders', value: formatNumber(totalOrders.value) },
-    { label: 'Shipped', value: formatNumber(shippedOrders.value) },
-    { label: 'In Process', value: formatNumber(inProcessOrders.value) },
-    { label: 'Cancelled', value: formatNumber(cancelledOrders.value) },
-]);
 
 const orderTrendChartData = computed(() => ({
     labels: props.orderTrend.map((item) => item.month),
     datasets: [
         {
             label: 'Total Orders',
-            data: props.orderTrend.map((item) => Number(item.total_orders) || 0),
-            borderColor: '#2563eb',
-            backgroundColor: 'rgba(37, 99, 235, 0.1)',
-            fill: true,
-            tension: 0.35,
-            borderWidth: 2,
-            pointRadius: 2.5,
-            pointHoverRadius: 4,
+            data: props.orderTrend.map((item) => item.total_orders),
+            fill: false,
+            tension: 0.4,
         },
     ],
 }));
 
 const orderTrendChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+        legend: {
+            display: false,
+        },
+    },
     scales: {
         y: {
-            ticks: { precision: 0 },
+            beginAtZero: true,
+            ticks: {
+                precision: 0,
+            },
         },
     },
 };
@@ -78,54 +65,101 @@ const orderStatusChartData = computed(() => ({
     labels: props.orderStatus.map((item) => item.status),
     datasets: [
         {
-            data: props.orderStatus.map((item) => Number(item.total) || 0),
-            backgroundColor: props.orderStatus.map((item) => statusColors[item.status] ?? '#94a3b8'),
-            borderWidth: 0,
-            hoverOffset: 6,
+            data: props.orderStatus.map((item) => item.total),
         },
     ],
 }));
+
+const orderStatusChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+        legend: {
+            position: 'bottom',
+        },
+    },
+};
 </script>
 
 <template>
+
     <Head title="Order Trends" />
 
     <AuthenticatedLayout>
-        <div class="py-6 sm:py-8">
-            <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div
-                        v-for="card in kpiCards"
-                        :key="card.label"
-                        class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
-                    >
-                        <p class="text-xs font-medium uppercase tracking-wide text-gray-500">
-                            {{ card.label }}
+        <div class="py-8">
+            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <div class="mb-6">
+                    <h1 class="text-2xl font-bold text-gray-900">
+                        Order Trends
+                    </h1>
+                    <p class="mt-1 text-sm text-gray-500">
+                        Ringkasan tren dan status pesanan.
+                    </p>
+                </div>
+
+                <!-- KPI -->
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    <div class="rounded-xl bg-white p-5 shadow-sm">
+                        <p class="text-sm text-gray-500">Total Orders</p>
+                        <p class="mt-2 text-2xl font-bold text-gray-900">
+                            {{ totalOrders }}
                         </p>
-                        <p class="mt-2 text-2xl font-semibold tabular-nums text-gray-900">
-                            {{ card.value }}
+                    </div>
+
+                    <div class="rounded-xl bg-white p-5 shadow-sm">
+                        <p class="text-sm text-gray-500">Shipped</p>
+                        <p class="mt-2 text-2xl font-bold text-gray-900">
+                            {{ shippedOrders }}
+                        </p>
+                    </div>
+
+                    <div class="rounded-xl bg-white p-5 shadow-sm">
+                        <p class="text-sm text-gray-500">Cancelled</p>
+                        <p class="mt-2 text-2xl font-bold text-gray-900">
+                            {{ cancelledOrders }}
+                        </p>
+                    </div>
+
+                    <div class="rounded-xl bg-white p-5 shadow-sm">
+                        <p class="text-sm text-gray-500">In Process</p>
+                        <p class="mt-2 text-2xl font-bold text-gray-900">
+                            {{ inProcessOrders }}
                         </p>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                    <ChartCard
-                        class="lg:col-span-2"
-                        title="Order Trend"
-                        subtitle="Jumlah pesanan per bulan"
-                        type="line"
-                        height="h-80"
-                        :data="orderTrendChartData"
-                        :options="orderTrendChartOptions"
-                    />
+                <!-- Order Trend -->
+                <div class="mt-6 rounded-xl bg-white p-5 shadow-sm">
+                    <div class="mb-4">
+                        <h2 class="text-lg font-semibold text-gray-900">
+                            Order Trend
+                        </h2>
+                        <p class="text-sm text-gray-500">
+                            Jumlah pesanan per bulan.
+                        </p>
+                    </div>
 
-                    <ChartCard
-                        title="Order Status"
-                        subtitle="Distribusi pesanan berdasarkan status"
-                        type="doughnut"
-                        height="h-80"
-                        :data="orderStatusChartData"
-                    />
+                    <div class="h-80">
+                        <Chart type="line" :data="orderTrendChartData" :options="orderTrendChartOptions"
+                            class="h-full" />
+                    </div>
+                </div>
+
+                <!-- Order Status -->
+                <div class="mt-6 rounded-xl bg-white p-5 shadow-sm">
+                    <div class="mb-4">
+                        <h2 class="text-lg font-semibold text-gray-900">
+                            Order Status
+                        </h2>
+                        <p class="text-sm text-gray-500">
+                            Distribusi pesanan berdasarkan status.
+                        </p>
+                    </div>
+
+                    <div class="mx-auto h-80 max-w-xl">
+                        <Chart type="doughnut" :data="orderStatusChartData" :options="orderStatusChartOptions"
+                            class="h-full" />
+                    </div>
                 </div>
             </div>
         </div>

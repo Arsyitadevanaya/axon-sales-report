@@ -366,25 +366,36 @@ const decodeLabel = (label) => {
 };
 
 onBeforeUnmount(() => clearTimeout(searchTimer));
+
+const dtPt = {
+    root: { class: 'w-full' },
+    table: { class: 'w-full border-collapse bg-white text-sm text-gray-800' },
+    thead: { class: 'text-left' },
+    headerRow: { class: 'border-b border-gray-200' },
+    headerCell: { class: 'bg-gray-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500' },
+    bodyRow: { class: 'border-b border-gray-100 transition-colors hover:bg-gray-50' },
+    bodyCell: { class: 'px-4 py-3 align-middle' },
+    emptyMessage: { class: 'px-4 py-10 text-center text-sm text-gray-400' },
+};
 </script>
 
 <template>
     <Head title="Customers" />
 
     <AuthenticatedLayout>
-        <div class="py-6 sm:py-8">
+        <div class="py-8">
             <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
                 <!-- KPI Cards -->
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div
                         v-for="card in kpiCards"
                         :key="card.label"
-                        class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+                        class="rounded-lg bg-white p-5 shadow-sm"
                     >
-                        <p class="text-xs font-medium uppercase tracking-wide text-gray-500">
+                        <p class="text-sm font-medium text-gray-500">
                             {{ card.label }}
                         </p>
-                        <p class="mt-2 text-2xl font-semibold tabular-nums text-gray-900">
+                        <p class="mt-1 text-2xl font-bold text-gray-900">
                             {{ card.value }}
                         </p>
                     </div>
@@ -458,13 +469,13 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                 </section>
 
                 <!-- Table -->
-                <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                    <div class="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="rounded-lg bg-white p-4 shadow-sm sm:p-6">
+                    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <h2 class="text-base font-semibold text-gray-900">
                                 Data Customer
                             </h2>
-                            <p class="mt-0.5 text-sm text-gray-500">
+                            <p class="text-sm text-gray-500">
                                 {{ rangeLabel }}
                             </p>
                         </div>
@@ -475,7 +486,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                                 type="search"
                                 placeholder="Cari nama, kota, negara…"
                                 aria-label="Cari customer"
-                                class="w-full rounded-lg border-gray-300 pr-9 text-sm shadow-xs focus:border-gray-900 focus:ring-gray-900"
+                                class="w-full rounded-md border-gray-300 pr-9 shadow-sm"
                                 @input="onSearchInput"
                             />
                             <button
@@ -501,8 +512,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                         </div>
                     </div>
 
-                    <DataTable :value="customers.data">
-                        <template #empty>Tidak ada customer yang cocok.</template>
+                    <DataTable :value="customers.data" :pt="dtPt">
                         <Column field="customerNumber" header="#">
                             <template #body="{ data }">
                                 <span class="font-medium text-gray-900">
@@ -526,19 +536,19 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                         </Column>
                         <Column field="city" header="Kota" />
                         <Column field="country" header="Negara" />
-                        <Column field="orders_count" header="Orders" header-class="text-right" body-class="text-right tabular-nums">
+                        <Column field="orders_count" header="Orders">
                             <template #body="{ data }">
                                 {{ data.orders_count }}
                             </template>
                         </Column>
-                        <Column field="total_spent" header="Total Belanja" header-class="text-right" body-class="text-right tabular-nums">
+                        <Column field="total_spent" header="Total Belanja">
                             <template #body="{ data }">
                                 <span class="font-medium text-gray-900">
                                     {{ formatCurrency(data.total_spent) }}
                                 </span>
                             </template>
                         </Column>
-                        <Column header="Aksi" header-class="text-right" body-class="text-right">
+                        <Column header="Aksi">
                             <template #body="{ data }">
                                 <button
                                     type="button"
@@ -556,7 +566,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                     <!-- Pagination (shareable URL) -->
                     <nav
                         v-if="customers.last_page > 1"
-                        class="flex flex-wrap items-center justify-end gap-1 border-t border-gray-100 px-5 py-3.5"
+                        class="mt-4 flex flex-wrap items-center justify-end gap-1"
                         aria-label="Pagination"
                     >
                         <component
@@ -565,7 +575,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer));
                             :key="index"
                             :href="link.url || undefined"
                             preserve-scroll
-                            class="rounded-md px-3 py-1.5 text-xs"
+                            class="rounded-md px-3 py-1.5 text-sm"
                             :class="
                                 link.active
                                     ? 'bg-gray-900 font-medium text-white'

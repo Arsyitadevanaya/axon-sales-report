@@ -2,9 +2,9 @@
 import { computed, ref } from 'vue';
 import { Head, Link, router, useRemember } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import ChartCard from '@/Components/ChartCard.vue';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
+import Chart from 'primevue/chart';
 
 const props = defineProps({
     products: { type: [Array, Object], default: () => [] },
@@ -68,8 +68,7 @@ const topProductsChartData = computed(() => ({
             label: 'Units Sold',
             data: topProductsRows.value.map((item) => Number(item.units_sold) || 0),
             backgroundColor: '#111827',
-            borderRadius: 4,
-            maxBarThickness: 20,
+            borderRadius: 5,
         },
     ],
 }));
@@ -79,13 +78,13 @@ const topProductLinesChartData = computed(() => ({
         {
             label: 'Units Sold',
             data: props.topProductLines.map((item) => Number(item.units_sold) || 0),
-            backgroundColor: '#2563eb',
-            borderRadius: 4,
-            maxBarThickness: 22,
+            backgroundColor: '#4b5563',
+            borderRadius: 5,
         },
     ],
 }));
 const chartOptions = {
+    maintainAspectRatio: false,
     indexAxis: 'y',
     plugins: {
         legend: { display: false },
@@ -101,6 +100,15 @@ const chartOptions = {
         },
         x: { beginAtZero: true },
     },
+};
+const tablePt = {
+    table: { class: 'w-full border-collapse text-sm' },
+    thead: { class: 'bg-gray-50' },
+    headerRow: { class: 'border-b border-gray-200' },
+    headerCell: { class: 'whitespace-nowrap px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-gray-500' },
+    bodyRow: { class: 'border-b border-gray-100 transition-colors hover:bg-gray-50' },
+    bodyCell: { class: 'px-5 py-4 align-middle text-gray-700' },
+    emptyMessage: { class: 'px-5 py-10 text-center text-sm text-gray-400' },
 };
 
 const rememberSort = (event) => {
@@ -127,83 +135,92 @@ const rememberSort = (event) => {
 <template>
     <Head title="Products" />
     <AuthenticatedLayout>
-        <div class="py-6 sm:py-8">
+        <div class="py-8">
             <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div
-                        v-for="card in [
-                            { label: 'Total Products', value: formatNumber(totalProducts) },
-                            { label: 'Units In Stock', value: formatNumber(totalStock) },
-                            { label: 'Inventory Value', value: formatCurrency(totalValue) },
-                        ]"
-                        :key="card.label"
-                        class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
-                    >
-                        <p class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ card.label }}</p>
-                        <p class="mt-2 text-2xl font-semibold tabular-nums text-gray-900">{{ card.value }}</p>
+                    <div v-for="card in [
+                        { label: 'Total Products', value: formatNumber(totalProducts) },
+                        { label: 'Units In Stock', value: formatNumber(totalStock) },
+                        { label: 'Inventory Value', value: formatCurrency(totalValue) },
+                    ]" :key="card.label" class="rounded-lg bg-white p-5 shadow-sm">
+                        <p class="text-sm font-medium text-gray-500">{{ card.label }}</p>
+                        <p class="mt-1 text-2xl font-bold text-gray-900">{{ card.value }}</p>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                    <ChartCard
-                        title="Top 10 Most Sold Products"
-                        subtitle="Peringkat produk berdasarkan unit terjual"
-                        type="bar"
-                        height="h-80"
-                        :data="topProductsChartData"
-                        :options="chartOptions"
-                        empty-label="Belum ada data penjualan."
-                    />
+                    <div class="rounded-lg bg-white p-5 shadow-sm">
+                        <div class="mb-4">
+                            <h2 class="text-base font-semibold text-gray-900">Top 10 Most Sold Products</h2>
+                            <p class="text-sm text-gray-500">Peringkat produk berdasarkan unit terjual.</p>
+                        </div>
+                        <div v-if="topProductsRows.length" class="h-80">
+                            <Chart type="bar" :data="topProductsChartData" :options="chartOptions" class="h-full w-full" />
+                        </div>
+                        <div v-else class="flex h-80 items-center justify-center text-sm text-gray-400">
+                            Belum ada data penjualan.
+                        </div>
+                    </div>
 
-                    <ChartCard
-                        title="Most Sold Product Lines"
-                        subtitle="Peringkat product line berdasarkan unit terjual"
-                        type="bar"
-                        height="h-80"
-                        :data="topProductLinesChartData"
-                        :options="chartOptions"
-                        empty-label="Belum ada data penjualan."
-                    />
+                    <div class="rounded-lg bg-white p-5 shadow-sm">
+                        <div class="mb-4">
+                            <h2 class="text-base font-semibold text-gray-900">Most Sold Product Lines</h2>
+                            <p class="text-sm text-gray-500">Peringkat product line berdasarkan unit terjual.</p>
+                        </div>
+                        <div v-if="topProductLines.length" class="h-80">
+                            <Chart type="bar" :data="topProductLinesChartData" :options="chartOptions" class="h-full w-full" />
+                        </div>
+                        <div v-else class="flex h-80 items-center justify-center text-sm text-gray-400">
+                            Belum ada data penjualan.
+                        </div>
+                    </div>
                 </div>
 
-                <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                        <div class="border-b border-gray-100 px-5 py-4">
-                            <h2 class="text-base font-semibold text-gray-900">Top 10 Most Sold Products</h2>
-                            <p class="mt-0.5 text-sm text-gray-500">Produk dengan unit penjualan tertinggi</p>
-                        </div>
-                        <DataTable :value="topProductsRows">
-                            <template #empty>Belum ada data penjualan.</template>
-                            <Column header="#" header-style="width: 3.5rem">
+                <div class="rounded-lg bg-white p-4 shadow-sm sm:p-6">
+                    <div class="mb-5">
+                        <h2 class="text-base font-semibold text-gray-900">Top 10 Most Sold Products</h2>
+                        <p class="text-sm text-gray-500">Produk dengan unit penjualan tertinggi.</p>
+                    </div>
+                    <div class="overflow-x-auto rounded-lg border border-gray-100">
+                        <DataTable :value="topProductsRows" striped-rows :pt="tablePt" class="min-w-[760px]">
+                            <template #empty>
+                                <div class="py-8 text-center text-sm text-gray-400">Belum ada data penjualan.</div>
+                            </template>
+                            <Column header="#" header-style="width: 4rem">
                                 <template #body="{ index }">
-                                    <span class="text-xs font-semibold text-gray-400">{{ index + 1 }}</span>
+                                    <span class="font-semibold text-gray-500">{{ index + 1 }}</span>
                                 </template>
                             </Column>
+                            <Column field="productCode" header="Code" />
                             <Column header="Product">
                                 <template #body="{ data }">
                                     <span class="font-medium text-gray-900">{{ data.productName }}</span>
-                                    <p class="text-xs text-gray-500">{{ data.productCode }} · {{ data.productLine }}</p>
                                 </template>
                             </Column>
-                            <Column header="Units" header-class="text-right" body-class="text-right tabular-nums">
+                            <Column field="productLine" header="Product Line" />
+                            <Column header="Units Sold" header-class="text-right" body-class="text-right tabular-nums">
                                 <template #body="{ data }">{{ formatNumber(data.units_sold) }}</template>
                             </Column>
-                            <Column header="Revenue" header-class="text-right" body-class="text-right font-medium text-gray-900 tabular-nums">
+                            <Column header="Revenue" header-class="text-right" body-class="text-right tabular-nums">
                                 <template #body="{ data }">{{ formatCurrency(data.revenue) }}</template>
                             </Column>
                         </DataTable>
                     </div>
+                </div>
 
-                    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                        <div class="border-b border-gray-100 px-5 py-4">
-                            <h2 class="text-base font-semibold text-gray-900">Sales by Product Line</h2>
-                            <p class="mt-0.5 text-sm text-gray-500">Perbandingan penjualan antar product line</p>
-                        </div>
-                        <DataTable :value="topProductLines">
-                            <template #empty>Belum ada data penjualan.</template>
-                            <Column header="#" header-style="width: 3.5rem">
+                <div class="rounded-lg bg-white p-4 shadow-sm sm:p-6">
+                    <div class="mb-5">
+                        <h2 class="text-base font-semibold text-gray-900">Sales by Product Line</h2>
+                        <p class="text-sm text-gray-500">Perbandingan penjualan antar product line.</p>
+                    </div>
+                    <div class="overflow-x-auto rounded-lg border border-gray-100">
+                        <DataTable :value="topProductLines" striped-rows :pt="tablePt" class="min-w-[600px]">
+                            <template #empty>
+                                <div class="py-8 text-center text-sm text-gray-400">Belum ada data penjualan.</div>
+                            </template>
+                            <Column header="Rank" header-style="width: 5rem">
                                 <template #body="{ index }">
-                                    <span class="text-xs font-semibold text-gray-400">{{ index + 1 }}</span>
+                                    <span class="font-semibold text-gray-500">{{ index + 1 }}</span>
                                 </template>
                             </Column>
                             <Column field="productLine" header="Product Line">
@@ -214,68 +231,58 @@ const rememberSort = (event) => {
                             <Column header="Units Sold" header-class="text-right" body-class="text-right tabular-nums">
                                 <template #body="{ data }">{{ formatNumber(data.units_sold) }}</template>
                             </Column>
-                            <Column header="Revenue" header-class="text-right" body-class="text-right font-medium text-gray-900 tabular-nums">
+                            <Column header="Revenue" header-class="text-right" body-class="text-right tabular-nums">
                                 <template #body="{ data }">{{ formatCurrency(data.revenue) }}</template>
                             </Column>
                         </DataTable>
                     </div>
                 </div>
 
-                <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                    <div class="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
-                        <div>
-                            <h2 class="text-base font-semibold text-gray-900">Daftar Produk</h2>
-                            <p class="mt-0.5 text-sm text-gray-500">Katalog lengkap beserta skala dan harga jual</p>
-                        </div>
-                        <div class="flex flex-col gap-2 sm:flex-row">
-                            <input
-                                v-model="search"
-                                type="search"
-                                placeholder="Cari produk, kode, deskripsi…"
-                                class="w-full rounded-lg border-gray-300 text-sm shadow-xs focus:border-gray-900 focus:ring-gray-900 sm:w-64"
-                                aria-label="Cari produk"
-                            />
-                            <select
-                                v-model="lineFilter"
-                                class="w-full rounded-lg border-gray-300 text-sm shadow-xs focus:border-gray-900 focus:ring-gray-900 sm:w-48"
-                                aria-label="Filter product line"
-                            >
+                <div class="rounded-lg bg-white p-4 shadow-sm sm:p-6">
+                    <div class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                        <div><h2 class="text-base font-semibold text-gray-900">Products</h2><p class="text-sm text-gray-500">Daftar produk dan ketersediaan stok.</p></div>
+                        <div class="flex flex-col gap-3 sm:flex-row">
+                            <input v-model="search" type="search" placeholder="Cari produk, kode, description..." class="w-full rounded-md border-gray-300 shadow-sm sm:w-72" aria-label="Cari produk" />
+                            <select v-model="lineFilter" class="w-full rounded-md border-gray-300 shadow-sm sm:w-48" aria-label="Filter product line">
                                 <option value="all">Semua product line</option>
                                 <option v-for="line in lines" :key="line" :value="line">{{ line }}</option>
                             </select>
                         </div>
                     </div>
-
+                    <div class="overflow-x-auto rounded-lg border border-gray-100">
                     <DataTable
-                        :value="filteredRows"
-                        :sort-field="sortState.field"
-                        :sort-order="sortState.order"
-                        lazy
-                        @sort="rememberSort"
+                    :value="filteredRows"
+                    striped-rows
+                    responsive-layout="scroll"
+                    :sort-field="sortState.field"
+                    :sort-order="sortState.order"
+                    lazy
+                    :pt="tablePt"
+                    class="min-w-[900px]"
+                    @sort="rememberSort"
                     >
-                        <template #empty>Tidak ada produk yang cocok.</template>
-                        <Column field="productCode" header="Code">
-                            <template #body="{ data }">
-                                <span class="font-mono text-xs font-medium text-gray-600">{{ data.productCode }}</span>
-                            </template>
-                        </Column>
-                        <Column header="Product">
-                            <template #body="{ data }">
-                                <span class="font-medium text-gray-900">{{ data.productName ?? data.product_name ?? '—' }}</span>
-                            </template>
-                        </Column>
+                        <template #empty><div class="py-8 text-center text-sm text-gray-400">Tidak ada produk yang cocok.</div></template>
+                        <Column field="productCode" header="Code" />
+                        <Column header="Product"><template #body="{ data }"><span class="font-medium text-gray-900">{{ data.productName ?? data.product_name ?? '-' }}</span></template></Column>
                         <Column field="productLine" header="Product Line" />
-                        <Column header="Description" body-class="max-w-md whitespace-normal leading-relaxed">
+                        <Column
+                            header="Description"
+                            body-class="max-w-md whitespace-normal leading-relaxed"
+                        >
                             <template #body="{ data }">
                                 <span class="line-clamp-2 text-gray-600">
-                                    {{ data.productDescription ?? data.product_description ?? '—' }}
+                                    {{ data.productDescription ?? data.product_description ?? '-' }}
                                 </span>
                             </template>
                         </Column>
-                        <Column field="productScale" header="Scale" sortable>
+                        <Column
+                            field="productScale"
+                            header="Scale"
+                            sortable
+                        >
                             <template #body="{ data }">
                                 <span class="whitespace-nowrap font-medium text-gray-700">
-                                    {{ data.productScale ?? data.product_scale ?? '—' }}
+                                    {{ data.productScale ?? data.product_scale ?? '-' }}
                                 </span>
                             </template>
                         </Column>
@@ -293,18 +300,14 @@ const rememberSort = (event) => {
                             header="MSRP"
                             sortable
                             header-class="text-right"
-                            body-class="text-right font-medium text-gray-900 tabular-nums"
+                            body-class="text-right tabular-nums"
                         >
                             <template #body="{ data }">{{ formatCurrency(data.MSRP ?? data.msrp) }}</template>
                         </Column>
                     </DataTable>
-
-                    <nav
-                        v-if="pagination?.last_page > 1"
-                        class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-5 py-3.5"
-                        aria-label="Products pagination"
-                    >
-                        <p class="text-xs text-gray-500">Halaman {{ pagination.current_page }} dari {{ pagination.last_page }}</p>
+                    </div>
+                    <nav v-if="pagination?.last_page > 1" class="mt-5 flex flex-wrap items-center justify-between gap-3" aria-label="Products pagination">
+                        <p class="text-sm text-gray-500">Halaman {{ pagination.current_page }} dari {{ pagination.last_page }}</p>
                         <div class="flex flex-wrap gap-1">
                             <component
                                 :is="link.url ? Link : 'span'"
@@ -312,7 +315,7 @@ const rememberSort = (event) => {
                                 :key="index"
                                 :href="link.url || undefined"
                                 preserve-scroll
-                                class="rounded-md px-3 py-1.5 text-xs"
+                                class="rounded-md px-3 py-1.5 text-sm"
                                 :class="link.active ? 'bg-gray-900 font-medium text-white' : link.url ? 'text-gray-600 hover:bg-gray-100' : 'cursor-default text-gray-300'"
                             >
                                 {{ decodeLabel(link.label) }}

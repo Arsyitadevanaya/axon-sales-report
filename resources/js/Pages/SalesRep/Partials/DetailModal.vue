@@ -75,7 +75,7 @@ const infoItems = computed(() => {
             label: 'Atasan',
             value: value.manager ? `${value.manager.name} — ${value.manager.jobTitle}` : '—',
         },
-        { label: 'Email atasan', value: value.manager?.email },
+        { label: 'Emailatasan', value: value.manager?.email },
     ];
 });
 

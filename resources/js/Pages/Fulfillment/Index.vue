@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import ChartCard from '@/Components/ChartCard.vue';
 import { Head } from '@inertiajs/vue3';
+import Chart from 'primevue/chart';
 import { computed } from 'vue';
 
 const props = defineProps({
@@ -19,101 +19,153 @@ const props = defineProps({
     },
 });
 
-const formatNumber = (value) => new Intl.NumberFormat('en-US').format(Number(value) || 0);
-
-const statusColors = {
-    Shipped: '#10b981',
-    Resolved: '#06b6d4',
-    'In Process': '#f59e0b',
-    'On Hold': '#f97316',
-    Disputed: '#ef4444',
-    Cancelled: '#64748b',
-};
-
-const kpiCards = computed(() => [
-    { label: 'Total Orders', value: formatNumber(props.fulfillmentKpis.total_orders) },
-    { label: 'Shipped Orders', value: formatNumber(props.fulfillmentKpis.shipped_orders) },
-    { label: 'Pending Shipment', value: formatNumber(props.fulfillmentKpis.pending_shipment) },
-]);
-
 const statusChartData = computed(() => ({
     labels: props.fulfillmentStatus.map((item) => item.status),
     datasets: [
         {
-            data: props.fulfillmentStatus.map((item) => Number(item.total) || 0),
-            backgroundColor: props.fulfillmentStatus.map((item) => statusColors[item.status] ?? '#94a3b8'),
-            borderWidth: 0,
-            hoverOffset: 6,
+            data: props.fulfillmentStatus.map((item) => item.total),
         },
     ],
 }));
+
+const statusChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+        legend: {
+            position: 'bottom',
+        },
+    },
+};
 
 const shipmentTrendChartData = computed(() => ({
     labels: props.shipmentTrend.map((item) => item.month),
     datasets: [
         {
             label: 'Shipments',
-            data: props.shipmentTrend.map((item) => Number(item.total_shipments) || 0),
-            borderColor: '#7c3aed',
-            backgroundColor: 'rgba(124, 58, 237, 0.1)',
-            fill: true,
-            tension: 0.35,
-            borderWidth: 2,
-            pointRadius: 2.5,
-            pointHoverRadius: 4,
+            data: props.shipmentTrend.map(
+                (item) => item.total_shipments
+            ),
+            fill: false,
+            tension: 0.4,
         },
     ],
 }));
 
 const shipmentTrendChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+        legend: {
+            display: false,
+        },
+    },
     scales: {
         y: {
-            ticks: { precision: 0 },
+            beginAtZero: true,
+            ticks: {
+                precision: 0,
+            },
         },
     },
 };
 </script>
 
 <template>
-    <Head title="Order Fulfillment" />
+
+    <Head title="Fulfillment" />
 
     <AuthenticatedLayout>
-        <div class="py-6 sm:py-8">
-            <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div
-                        v-for="card in kpiCards"
-                        :key="card.label"
-                        class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
-                    >
-                        <p class="text-xs font-medium uppercase tracking-wide text-gray-500">
-                            {{ card.label }}
+        <div class="py-8">
+            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+
+                <!-- Header -->
+                <div class="mb-6">
+                    <h1 class="text-2xl font-bold text-gray-900">
+                        Fulfillment
+                    </h1>
+
+                    <p class="mt-1 text-sm text-gray-500">
+                        Ringkasan status pesanan dan aktivitas pengiriman.
+                    </p>
+                </div>
+
+                <!-- KPI -->
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+
+                    <div class="rounded-xl bg-white p-5 shadow-sm">
+                        <p class="text-sm text-gray-500">
+                            Total Orders
                         </p>
-                        <p class="mt-2 text-2xl font-semibold tabular-nums text-gray-900">
-                            {{ card.value }}
+
+                        <p class="mt-2 text-2xl font-bold text-gray-900">
+                            {{ fulfillmentKpis.total_orders }}
                         </p>
                     </div>
+
+                    <div class="rounded-xl bg-white p-5 shadow-sm">
+                        <p class="text-sm text-gray-500">
+                            Shipped Orders
+                        </p>
+
+                        <p class="mt-2 text-2xl font-bold text-gray-900">
+                            {{ fulfillmentKpis.shipped_orders }}
+                        </p>
+                    </div>
+
+                    <div class="rounded-xl bg-white p-5 shadow-sm">
+                        <p class="text-sm text-gray-500">
+                            Pending Shipment
+                        </p>
+
+                        <p class="mt-2 text-2xl font-bold text-gray-900">
+                            {{ fulfillmentKpis.pending_shipment }}
+                        </p>
+                    </div>
+
                 </div>
 
-                <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                    <ChartCard
-                        title="Fulfillment Status"
-                        subtitle="Distribusi status seluruh pesanan"
-                        type="doughnut"
-                        height="h-80"
-                        :data="statusChartData"
-                    />
+                <!-- Charts -->
+                <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
 
-                    <ChartCard
-                        class="lg:col-span-2"
-                        title="Shipment Trend"
-                        subtitle="Jumlah pengiriman berdasarkan bulan"
-                        type="line"
-                        height="h-80"
-                        :data="shipmentTrendChartData"
-                        :options="shipmentTrendChartOptions"
-                    />
+                    <!-- Status Chart -->
+                    <div class="rounded-xl bg-white p-5 shadow-sm">
+                        <div class="mb-4">
+                            <h2 class="text-lg font-semibold text-gray-900">
+                                Fulfillment Status
+                            </h2>
+
+                            <p class="text-sm text-gray-500">
+                                Distribusi status seluruh pesanan.
+                            </p>
+                        </div>
+
+                        <div class="h-80">
+                            <Chart type="doughnut" :data="statusChartData" :options="statusChartOptions"
+                                class="h-full" />
+                        </div>
+                    </div>
+
+                    <!-- Shipment Trend -->
+                    <div class="rounded-xl bg-white p-5 shadow-sm">
+                        <div class="mb-4">
+                            <h2 class="text-lg font-semibold text-gray-900">
+                                Shipment Trend
+                            </h2>
+
+                            <p class="text-sm text-gray-500">
+                                Jumlah pengiriman berdasarkan bulan.
+                            </p>
+                        </div>
+
+                        <div class="h-80">
+                            <Chart type="line" :data="shipmentTrendChartData" :options="shipmentTrendChartOptions"
+                                class="h-full" />
+                        </div>
+                    </div>
+
                 </div>
+
             </div>
         </div>
     </AuthenticatedLayout>
