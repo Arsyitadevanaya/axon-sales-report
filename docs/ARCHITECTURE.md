@@ -15,8 +15,8 @@ export maupun import file, hanya menampilkan grafik, chart, dan tabel.
 ```mermaid
 flowchart LR
     Browser["Browser (Vue 3 SPA via Inertia)"] -->|HTTPS :443| NginxHost["nginx host — TLS (Let's Encrypt)<br/>webaxon.dev, redirect 80→443"]
-    NginxHost -->|proxy_pass| Web["container web (nginx + php-fpm)<br/>127.0.0.1:8000"]
-    Web --> Php["container php (Laravel 11)"]
+    NginxHost -->|proxy_pass| Web["container web (nginx)<br/>127.0.0.1:8000"]
+    Web --> Php["container php (Laravel 12)"]
     Php -->|Eloquent| MySQL["container mysql<br/>127.0.0.1:3307"]
     Php --> Cache["cache store<br/>(file/database, Redis opsional)"]
     Node["container node<br/>(build aset sekali, lalu stop)"] --> Web
@@ -24,7 +24,7 @@ flowchart LR
 
 Komponen penting:
 - **Frontend**: Vue 3 SPA dengan Inertia.
-- **Backend**: Laravel 11; routes halaman → controller yang mengembalikan properti Inertia.
+- **Backend**: Laravel 12; routes halaman → controller yang mengembalikan properti Inertia.
 - **Data**: MySQL `classicmodels`; query agregat lewat Service (bukan langsung di controller).
 - **Caching**: cache driver Laravel (file/database — lihat `.env`); Redis opsional.
 - **Auth**: scope user tunggal (tanpa RBAC enforcement untuk saat ini — lihat DATA_PIPELINE §8.1).
@@ -83,7 +83,7 @@ Komponen penting:
 | Environment | Tujuan | Deploy | Data |
 |-------------|--------|--------|------|
 | `dev` | lokal dev | `php artisan serve` + Vite dev / `make deploy-dev` | MySQL di container (seeded classicmodels) |
-| `production (VM Azure)` | server `vm-axon-dev` | Docker Compose: `web` (nginx+php-fpm), `php`, `mysql`, `queue`, `node`; nginx host 443 sebagai reverse proxy; CI via GitHub Actions SSH | MySQL container, dataset classicmodels |
+| `production (VM Azure)` | server `vm-axon-dev` | Docker Compose: `web` (nginx), `php`, `mysql`, `queue`, `node` (isolasi network `frontend`/`backend`); nginx host 443 sebagai reverse proxy; CI/CD DevSecOps via GitHub Actions | MySQL container, dataset classicmodels |
 
 Topologi aktual server:
 ```

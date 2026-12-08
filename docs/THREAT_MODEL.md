@@ -21,7 +21,7 @@
 Trust boundary utama: **Browser (FE) ↔ Server (Laravel)** dan **Server ↔ MySQL**.
 
 ## 2. Arsitektur Sistem
-![alt text](<User Activity Management-2026-09-21-160837.png>)
+![Diagram Arsitektur dan User Activity](<User Activity Management-2026-09-21-160837.png>)
 
 Titik risiko utama: login flow, parameter filter Inertia, endpoint export, query agregat, cache layer.
 
@@ -69,9 +69,9 @@ Format penilaian risiko:
 
 | ID | STRIDE | Threat | L | I | Risiko | Mitigasi |
 |----|--------|--------|---|---|--------|----------|
-| TM-21 | S | Image Docker mengandung secret | 2 | 3 | 6 M | Docker scan (SEC-30), non-root (SEC-29), .dockerignore |
-| TM-22 | S | Compromised dependency (supply chain) | 2 | 3 | 6 M | composer/npm audit + Dependabot (SEC-17, SEC-19) |
-| TM-23 | I | Secret tercatat di commit history (mis. `.env`) | 2 | 3 | 6 M | gitignore + rotation; audit history (SEC-27) |
+| TM-21 | S | Image Docker mengandung secret / CVE | 2 | 3 | 6 M | Trivy image scan + SBOM & Hadolint di CI, non-root (`www-data`), `.dockerignore` |
+| TM-22 | S | Compromised dependency (supply chain) | 2 | 3 | 6 M | `composer audit` & `npm audit` di CI + Dependabot aktif (`.github/dependabot.yml`) |
+| TM-23 | I | Secret tercatat di commit history (mis. `.env`) | 2 | 3 | 6 M | `.gitignore` + Gitleaks secret scan di CI (`fetch-depth: 0`) + rotation policy |
 | TM-24 | I | Info disclosure via error message verbose | 2 | 2 | 4 M | Error page produksi tanpa stack trace (SEC-20/ops) |
 | TM-25 | D | Service down karena kapasitas/DB | 1 | 3 | 3 M | Monitoring, backup, runbook (SEC-33, PB-41) |
 | TM-26 | E | Menyalahgunakan CI untuk inject kode (PR monkey) | 1 | 3 | 3 M | Branch protection + required review (PB-wall → GIT_FLOW) |

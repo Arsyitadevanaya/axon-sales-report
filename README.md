@@ -20,6 +20,7 @@ Menggantikan dashboard PowerBI statis agar tim sales & manajemen bisa mengambil 
 
 ```
 .
+├── .github/        # CI/CD DevSecOps pipeline (deploy.yml) & Dependabot
 ├── app/            # Kode aplikasi (controllers, models, services)
 ├── config/         # Konfigurasi Laravel
 ├── database/       # Migrations, factories, seeders
@@ -175,8 +176,8 @@ Buka <http://localhost:8000>, login `admin@axon.test` / `password`.
 | `web` | 8000 | Nginx, satu-satunya service yang terekspos |
 | `php` | — | PHP 8.2 FPM, aplikasi |
 | `queue` | — | `queue:work` (queue & session di database) |
-| `node` | 5173 | Vite dev server + HMR |
-| `mysql` | 3307 | MySQL 8, port di host digeser supaya tidak bentrok dengan MySQL lokal |
+| `node` | — | Build aset Vite (`docker/node-entrypoint.sh`) sebelum `web` start |
+| `mysql` | `127.0.0.1:3307` | MySQL 8, hanya terikat ke localhost dan network `backend` |
 
 ```bash
 docker compose logs -f php          # log aplikasi
@@ -223,15 +224,22 @@ make deploy-dev             # build + up + health check
 ```
 
 `make deploy-dev` = `docker compose -f docker-compose.yml up -d --build` + health
-check `GET /up` (retry 30×2 detik). Perintah inilah yang dijalankan
-`.github/workflows/deploy.yml` saat push `development` — urutan deploy ada di
-satu tempat dan bisa diuji manual lewat SSH sebelum push.
+check `GET /up` (retry 30×2 detik).
 
-Perlu diingat: stack development mempublikasikan port `8000` / `3307` / `5173`
-dan `APP_DEBUG=true` — cocok untuk demo/development bersama, bukan
-untuk paparan internet produksi. Saat tahap produksi dimulai, mesin produksi
-(image runtime, compose terpisah, `.env.production`) akan dibuat kembali di
-repo ini.
+Pipeline **DevSecOps CI/CD** di [.github/workflows/deploy.yml](.github/workflows/deploy.yml)
+berjalan otomatis pada `push` dan `pull_request` ke branch `development`:
+
+1. **Secret Scan** (`gitleaks/gitleaks-action@v2`) — memindai kebocoran secret di riwayat commit.
+2. **Dependency Audit (SCA)** — `composer audit --locked` & `npm audit --audit-level=high` (didukung [Dependabot](.github/dependabot.yml)).
+3. **SAST** (Semgrep `p/security-audit`) — menghasilkan artifact `semgrep-report`.
+4. **Dockerfile Lint** (Hadolint) — memvalidasi `Dockerfile`.
+5. **Container Scan & SBOM** (Trivy) — memindai image `axon-sales-report:scan` (`HIGH,CRITICAL`) dan menghasilkan artifact `sbom-cyclonedx`.
+6. **Automated Tests** (`php artisan test`) — PHPUnit (SQLite `:memory:`) dan menghasilkan artifact `phpunit-report`.
+7. **Continuous Deployment (CD)** — hanya berjalan pada `push` ke `development` (atau `workflow_dispatch`) setelah seluruh gate selesai, lalu menjalankan `make deploy-dev` di VPS.
+
+Perlu diingat: `docker-compose.yml` mengisolasi service ke network `frontend` (`web`, `node`, `php`)
+dan `backend` (`mysql`, `queue`, `php`), serta mem-bind port `127.0.0.1:8000` dan `127.0.0.1:3307`
+agar akses publik hanya lewat reverse proxy Nginx host (HTTPS).
 
 > **`git fetch` + `git reset --hard` tetap di deploy.yml, bukan di Makefile.**
 > Kalau ikut dipindah ke Makefile, `make deploy-dev` di laptop development
@@ -318,7 +326,10 @@ Dokumentasi lengkap ada di `docs/`:
 |---------|-----|
 | [docs/PRD.md](docs/PRD.md) | Product Requirements — tujuan, scope, user stories, NFR, tech stack |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arsitektur, komponen, data flow, deployment topology |
-| [docs/SECURITY.md](docs/SECURITY.md) | Requirements keamanan (autentikasi, RBAC, OWASP baseline) |
+| [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md) | Pipeline data `classicmodels`, normalisasi charset & kualitas data |
+| [docs/SETUP.md](docs/SETUP.md) | Panduan setup & environment pengembangan |
+| [docs/SECURITY.md](docs/SECURITY.md) | Requirements keamanan (autentikasi, RBAC, OWASP baseline, DevSecOps CI) |
+| [docs/SECURITY-FIXES.md](docs/SECURITY-FIXES.md) | Catatan hardening server VM, SSH, firewall, dan backup DB |
 | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Threat modeling STRIDE & mitigasi |
 | [docs/RISK.md](docs/RISK.md) | Risk register & response plan |
 

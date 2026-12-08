@@ -10,7 +10,7 @@ layer infrastruktur/konfigurasi.
 ## 1. Port MySQL 3307 tidak lagi terekspos publik
 
 - **File**: `docker-compose.yml` (lokal & server)
-- **Sebelum**: `- "${APP_DB_PORT_HOST:-3307}:3306"` → listen `0.0.0.0:3307`P
+- **Sebelum**: `- "${APP_DB_PORT_HOST:-3307}:3306"` → listen `0.0.0.0:3307`
 - **Sesudah**: `- "127.0.0.1:${APP_DB_PORT_HOST:-3307}:3306"` → listen `127.0.0.1:3307`
 - **Aksi server**: container `axon-sales-report-mysql-1` di-recreate
 - **Verifikasi**: `ss -tln | grep 3307` → `127.0.0.1:3307`

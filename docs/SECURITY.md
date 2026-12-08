@@ -22,7 +22,7 @@ Detail perubahan infrastruktur terbaru: `SECURITY-FIXES.md`
 | SEC-04 | Logout invalidasi session server-side | ✅ Implemented |
 | SEC-05 | Token tidak disimpan di localStorage (default httpOnly cookie) | ✅ Implemented |
 
-### 2.3 Input & Data
+### 2.2 Input & Data
 | ID | Requirement | Status |
 |----|-------------|--------|
 | SEC-11 | Semua query via Eloquent/prepared statement; hindari raw `DB::raw()` | ✅ Implemented |
@@ -30,33 +30,33 @@ Detail perubahan infrastruktur terbaru: `SECURITY-FIXES.md`
 | SEC-13 | Validasi input Laravel untuk semua request (tipe, length, enum, tanggal) | ✅ Implemented |
 | SEC-14 | Batasi ukuran & filter param (pagination max, whitelist filter) | ✅ Implemented |
 
-### 2.4 Aplikasi & Dependensi
+### 2.3 Aplikasi & Dependensi
 | ID | Requirement | Status |
 |----|-------------|--------|
-| SEC-15 | `composer audit` & `npm audit` di CI; blokir build bila critical | ⬜ Rencana |
-| SEC-16 | SAST di pipeline (phpstan/psalm + eslint) | ⬜ Rencana |
-| SEC-17 | Update framework & dependency rutin | ✅ Kebijakan ada |
+| SEC-15 | `composer audit` & `npm audit` di CI (`dependency-scan`) + Dependabot | ✅ Aktif (non-blocking audit) |
+| SEC-16 | SAST di pipeline (`sast-scan` via Semgrep + artifact SARIF) | ✅ Aktif (non-blocking sementara) |
+| SEC-17 | Update framework & dependency rutin | ✅ Dependabot aktif (`.github/dependabot.yml`) |
 | SEC-18 | Security header: `X-Content-Type-Options`, `X-Frame-Options` sudah aktif; `Content-Security-Policy` & HSTS masih rencana | ⬜ Sebagian |
 | SEC-19 | CSRF protection aktif (Laravel default) | ✅ Implemented |
 
-### 2.5 Data & Privasi
+### 2.4 Data & Privasi
 | ID | Requirement | Status |
 |----|-------------|--------|
 | SEC-20 | Klasifikasi data: internal / confidential / public | ✅ Implemented (§4.2) |
 | SEC-21 | Audit log: siapa melakukan apa + timestamp | ✅ Implemented |
 | SEC-22 | Retensi: log audit ≥ 1 tahun, backup ≥ 7 hari | ✅ Implemented (backup 7 hari) |
-| SEC-23 | Backup dienkripsi/aman di storage | ✅ Backup harian otomatis (§2.7) |
+| SEC-23 | Backup dienkripsi/aman di storage | ✅ Backup harian otomatis (§2.6) |
 
-### 2.6 Transport & Infrastruktur
+### 2.5 Transport & Infrastruktur
 | ID | Requirement | Status |
 |----|-------------|--------|
 | SEC-24 | HTTPS wajib (TLS 1.2+), redirect HTTP→HTTPS | ✅ Implemented (§3) |
-| SEC-25 | `.env`/secret tidak di repo; `.env.example` tanpa nilai nyata | ✅ Implemented |
-| SEC-26 | Web & DB tidak terekspos publik; DB hanya dari jaringan internal | ✅ Implemented (127.0.0.1) |
-| SEC-27 | Container run as non-root, image minimal | ✅ Sebagian (image official) |
-| SEC-28 | Image scan (trivy) di CI | ⬜ Rencana |
+| SEC-25 | `.env`/secret tidak di repo + Gitleaks secret scan di CI (`secret-scan`) | ✅ Implemented |
+| SEC-26 | Web & DB tidak terekspos publik; isolasi network `frontend`/`backend` di Compose | ✅ Implemented (`127.0.0.1` + network) |
+| SEC-27 | Container run as non-root (`www-data` / `1000:1000`) + Hadolint di CI | ✅ Implemented |
+| SEC-28 | Image scan (Trivy) + SBOM CycloneDX di CI (`container-scan`) | ✅ Aktif (report + artifact) |
 
-### 2.7 Operasional
+### 2.6 Operasional
 | ID | Requirement | Status |
 |----|-------------|--------|
 | SEC-29 | Monitoring & alert anomali login | ⬜ Rencana |
@@ -105,7 +105,7 @@ Verifikasi: `curl -I https://webaxon.dev` mengembalikan `200` + redirect dari `h
 | Gate | Kapan | Kontrol dicek |
 |------|-------|----------------|
 | Code review | Tiap PR | SEC-11, SEC-12, SEC-13, SEC-19 |
-| CI pipeline | Tiap push/PR | SEC-15, SEC-16, SEC-28 (saat aktif) |
+| CI pipeline | Tiap push/PR (`development`) | Gitleaks, `composer`/`npm` audit, Semgrep, Hadolint, Trivy + SBOM, PHPUnit |
 | Security test manual | Sebelum rilis | SEC-02, SEC-12 |
 | UAT | Sebelum launch | SEC-01, SEC-21, SEC-22 |
 | Backup restore test | Berkala | SEC-23, SEC-30 |
