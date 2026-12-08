@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-ARG PHP_VERSION=8.2
+ARG PHP_VERSION=8.4
 
 FROM composer:2 AS vendor-dev
 
