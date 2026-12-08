@@ -69,7 +69,7 @@ jobs:
 
       - name: Upload Semgrep SARIF Artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: semgrep-report
           path: semgrep.sarif
@@ -116,7 +116,7 @@ jobs:
 
       - name: Upload SBOM Artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sbom-cyclonedx
           path: sbom-cyclonedx.json
@@ -158,7 +158,7 @@ jobs:
 
       - name: Upload PHPUnit Report Artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: phpunit-report
           path: junit.xml
