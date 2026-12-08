@@ -43,7 +43,7 @@ keputusan berbasis data.
   Order Fulfillment, Inventory/Unsold
   - **Batasan Vendor**: dump tidak punya tabel `vendors`. Modul ini hanya bisa
    kersorten dari `products.productVendor` (jumlah produk, kuantitas, revenue).
-    Data kontak vendor tidak tersedia. Lihat `docs/DATA_PIPELINE.md` §6.2.
+    Data kontak vendor tidak tersedia. Lihat `docs/DATA_PIPELINE.md`.
   - **Order Fulfillment & Inventory/Unsold** tidak punya baseline di file soal,
     jadi angka keduanya wajib diturunkan dari dataset bersih.
 - Filter global (tanggal, negara, product line, vendor) & drill-down
@@ -133,7 +133,7 @@ Backlog lengkap (dengan acceptance criteria per item) dikelola di GitHub Issues 
   penampilannya). Anomali nyata: spasi berlebih di tepi **7 kolom** — 52 baris,
   terbesar `customers.contactFirstName` (44 dari 122 customer). Semuanya sudah
   dinormalkan oleh `App\Services\DataCleaner` lewat migration, bukan seeder.
-  Rincian di `docs/DATA_PIPELINE.md` §3.1.
+  Rincian di `docs/DATA_PIPELINE.md`.
 - **Keakuratan**: tiap angka modul divalidasi terhadap query baseline yang
   diturunkan dari **dataset `classicmodels` setelah dibersihkan**.
 - **Auth adalah fitur baru** (tidak ada di data/file axon asli).

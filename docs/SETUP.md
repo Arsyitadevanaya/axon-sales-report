@@ -4,7 +4,7 @@
 |-------|-------|
 | Versi | 1.1 |
 | Status | Runbook setup developer |
-| Referensi | PRD (tech stack), ARCHITECTURE.md §4, SECURITY.md (SEC-01..10) |
+| Referensi | PRD (tech stack), ARCHITECTURE.md, SECURITY.md (SEC-01..10) |
 | Target pembaca | Developer baru yang join proyek |
 | Dokumen terkait | `docs/DATA_PIPELINE.md` (detail import & pembersihan data) |
 
@@ -147,7 +147,7 @@ cmd /c 'mysql -u root --default-character-set=utf8mb4 < "source\axon_sales_mysql
 >
 > - `USE` mengabaikan nama database di baris perintah. `mysql scratch < dump`
 >   tetap menulis ke `classicmodels`. Nama database tidak bisa diganti tanpa
->   mengedit dump, yang dilarang `ARCHITECTURE.md` §5.
+>   mengedit dump, yang dilarang `ARCHITECTURE.md`.
 > - `DROP TABLE` berjalan **sebelum** error apa pun. Import ke database terisi
 >   akan menghapus tabel lama tanpa peringatan dan tanpa backup.
 > - Bila import gagal di tengah, tabel yang sudah di-drop **tidak kembali**.
@@ -200,7 +200,7 @@ UNION ALL SELECT 'products',COUNT(*) FROM products;"
 | **Total** | **3.864** |
 
 > **Catatan tabel `vendors`:** dump tidak memuat tabel `vendors`. Analisis vendor
-> memakai kolom `products.productVendor`. Lihat `docs/PRD.md` §4.
+> memakai kolom `products.productVendor`. Lihat `docs/PRD.md`.
 
 ### 3.4 Arahkan Laravel ke MySQL
 
@@ -229,7 +229,7 @@ dashboard dibangun. Keduanya sudah diimplementasikan sebagai migration, jadi
 
 > Angka baseline diambil dari database **setelah** kedua migration ini selesai.
 > `Axon SQL (1).sql` bukan sumber angka — ia file latihan, bukan spesifikasi.
-> `docs/DATA_PIPELINE.md` §8.2–§8.3.
+> `docs/DATA_PIPELINE.md`.
 
 #### Temuan anomali yang sudah terverifikasi
 
@@ -242,7 +242,7 @@ dashboard dibangun. Keduanya sudah diimplementasikan sebagai migration, jadi
 
 > **Angka baseline tidak boleh diambil dari dokumen.** `Axon SQL (1).sql` adalah
 > file latihan, bukan spesifikasi. Semua angka acuan harus diturunkan dari
-> database **setelah** `data:quality` keluar bersih. Lihat `docs/DATA_PIPELINE.md` §8.2–§8.3.
+> database **setelah** `data:quality` keluar bersih. Lihat `docs/DATA_PIPELINE.md`.
 
 #### Dua jebakan teknis yang sudah ditangani
 
@@ -362,14 +362,14 @@ composer require maatwebsite/excel openspout/openspout
 ```powershell
 npm install -D primevue@4.5.5 chart.js primeicons
 ```
-Chart: `chart.js` (Line/Bar/Pie) via PrimeVue `Chart`, sesuai ARCHITECTURE §2.
+Chart: `chart.js` (Line/Bar/Pie) via PrimeVue `Chart`, sesuai ARCHITECTURE.
 
 > PrimeVue dipasang dalam mode `unstyled` (lihat `resources/js/plugins/primevue.js`):
 > PrimeVue hanya menyediakan logika komponen tanpa CSS, tampilan ditulis dengan
 > kelas Tailwind lewat prop `pt`. Komponen **tidak** didaftarkan global di
 > `app.js`; setiap `.vue` mengimpornya sendiri agar bundle tetap kecil.
 
-### 5.3 Export PDF (opsional, sesuai PRD §4)
+### 5.3 Export PDF (opsional, sesuai PRD)
 ```powershell
 composer require barryvdh/laravel-dompdf
 ```
@@ -378,7 +378,7 @@ composer require barryvdh/laravel-dompdf
 
 ## 6. Fase 5 — Cache & Session
 
-ARCHITECTURE §1 mensyaratkan cache agregat dengan TTL + invalidasi.
+ARCHITECTURE mensyaratkan cache agregat dengan TTL + invalidasi.
 ⚠️ **Extensi `redis` tidak ada di PHP lokal Anda** (`php -m` tidak menampilkan `redis`).
 Pilih salah satu opsi:
 
@@ -413,7 +413,7 @@ Aktifkan `extension=redis` di `php.ini`, lalu:
 REDIS_CLIENT=phpredis
 ```
 
-> Session di Redis wajib untuk horizontal scaling (ARCHITECTURE §6).
+> Session di Redis wajib untuk horizontal scaling (ARCHITECTURE).
 > Opsi A tidak cocok untuk production.
 
 ---
@@ -502,13 +502,13 @@ Setup di atas hanya membuat lingkungan siap. Berikut pekerjaan berikutnya:
 
 | Area | Deliverable | Status | Referensi |
 |------|-------------|--------|-----------|
-| Tabel classicmodels | 8 tabel terimport | ✅ | ARCHITECTURE §5 |
+| Tabel classicmodels | 8 tabel terimport | ✅ | ARCHITECTURE |
 | Pembersihan data | `DataCleaner` + 2 migration | ✅ | RSK-03 |
 | Verifikasi data | `php artisan data:quality` | ✅ | RSK-03 |
 | Kolom `role` + enum | `App\Enums\Role` + migration | ✅ | SEC-06 |
 | User seed per role | `RoleSeeder` | ✅ | SEC-20 |
-| Model Eloquent 8 tabel | `app/Models/*` | ❌ | ARCHITECTURE §5 |
-| `QueryService` terpusat | `app/Services/QueryService.php` | ❌ | ARCHITECTURE §7 |
+| Model Eloquent 8 tabel | `app/Models/*` | ❌ | ARCHITECTURE |
+| `QueryService` terpusat | `app/Services/QueryService.php` | ❌ | ARCHITECTURE |
 | `ExportService` | `app/Services/ExportService.php` | ❌ | PB-30, PB-31 |
 | Middleware RBAC | `app/Http/Middleware/*` | ❌ | SEC-07, SEC-08, SEC-09 |
 | Rate-limit login | custom `RateLimiter` | ❌ | SEC-02 |
@@ -516,9 +516,9 @@ Setup di atas hanya membuat lingkungan siap. Berikut pekerjaan berikutnya:
 | Auth (Breeze + Inertia) | route & halaman auth | ✅ | SEC-01..05 |
 | Halaman Vue analitik | `resources/js/Pages/*` | ❌ | PB-17..26 |
 | Komponen UI | PrimeVue 4.5.5 terpasang (unstyled); KPI card & DataTable belum | ❌ | PB-12..15, PB-27..29 |
-| Baseline query bersih | validasi angka | ❌ | RSK-04, `DATA_PIPELINE.md` §8.2 |
+| Baseline query bersih | validasi angka | ❌ | RSK-04, `DATA_PIPELINE.md` |
 | CI/CD | `.github/workflows/*` | ❌ | SEC-15, SEC-16, SEC-28 |
 | Docker | `Dockerfile`, `docker-compose.yml` | ❌ | SEC-27, SEC-28 |
-| Test suite | Feature/E2E | ❌ | PRD §6 (coverage ≥ 70%) |
+| Test suite | Feature/E2E | ❌ | PRD (coverage ≥ 70%) |
 | Header keamanan | CSP, HSTS, X-Frame-Options | ❌ | SEC-18 |
-| `docs/TEST_PLAN.md` | dokumen uji | ❌ | PRD §10 |
+| `docs/TEST_PLAN.md` | dokumen uji | ❌ | PRD |

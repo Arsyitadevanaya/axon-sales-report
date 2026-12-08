@@ -4,16 +4,16 @@
 |-------|-------|
 | Versi | 1.1 |
 | Status | Implementasi selesai & terverifikasi |
-| Referensi | `docs/PRD.md` §11, `docs/ARCHITECTURE.md` §5, `docs/SECURITY.md` (SEC-25), `docs/RISK.md` RSK-03 |
+| Referensi | `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md` (SEC-25), `docs/RISK.md` RSK-03 |
 | Setup/troubleshoot | `docs/SETUP.md` |
-| **Acuan angka** | **Dataset `classicmodels` setelah pembersihan — bukan dokumen mana pun** (lihat §8.2) |
+| **Acuan angka** | **Dataset `classicmodels` setelah pembersihan — bukan dokumen mana pun** |
 
 Dokumen ini menjelaskan bagaimana dataset `classicmodels` masuk ke MySQL, bagaimana
 anomali data dibersihkan, dan **mengapa** tiap keputusan diambil. Untuk langkah
 pemasangan, lihat `docs/SETUP.md`.
 
 > **Arah acuan.** Pipeline data ini adalah sumber kebenaran angka, bukan dokumen
-> yang perlu diikuti (lihat §8.2).
+> yang perlu diikuti (lihat).
 
 ---
 
@@ -52,7 +52,7 @@ tidak pernah menjadi langkah manual**.
 
 | Berkas | Peran |
 |--------|-------|
-| `source/axon_sales_mysql.sql` | Sumber data. **Read-only** — tidak boleh diedit (ARCHITECTURE §5). Hardcode `USE classicmodels` dan `DROP TABLE`, lihat §5.2 |
+| `source/axon_sales_mysql.sql` | Sumber data. **Read-only** — tidak boleh diedit. Hardcode `USE classicmodels` dan `DROP TABLE` |
 | `app/Services/DataCleaner.php` | Semua logika pembersihan. Dipakai bersama oleh migration, command, dan pengujian |
 | `database/migrations/2026_09_28_000001_trim_classicmodels_text_columns.php` | Tahap ① |
 | `database/migrations/2026_09_28_000002_convert_classicmodels_to_utf8mb4.php` | Tahap ② |
@@ -103,7 +103,7 @@ yang benar). Yang rusak adalah **penampilannya** di aplikasi.
 
 | Temuan | Jumlah | Keputusan |
 |--------|--------|-----------|
-| Spasi ganda **di tengah** nilai | 10 baris / 3 kolom | ⚠️ Dilaporkan, **tidak** diperbaiki — lihat §6.1 |
+| Spasi ganda **di tengah** nilai | 10 baris / 3 kolom | ⚠️ Dilaporkan, **tidak** diperbaiki |
 | Nilai `NULL` (`state`, `shippedDate`, `reportsTo`, `addressLine2`, `salesRepEmployeeNumber`, `creditLimit`, `textDescription`, `image`) | — | ✅ Sengaja. Semuanya `DEFAULT NULL` di skema |
 | String kosong `''` | 0 | Tidak ada masalah |
 | Spasi di awal nilai | 0 | Tidak ada masalah |
@@ -118,7 +118,7 @@ belum dikirim. Menghapus atau mengisi nilai-nilai itu akan merusak data.
 
 ### 4.1 Tabel dibuat oleh import dump, bukan oleh migration
 
-`docs/ARCHITECTURE.md` §5 menyatakan *"migration membuat tabel dari nol"*.
+`docs/ARCHITECTURE.md` *"migration membuat tabel dari nol"*.
 Implementasi ini **menyimpangi** hal tersebut: dump yang membuat tabel.
 
 **Alasan.** Dua bagian file tersebut tidak dapat dipisahkan tanpa mengedit dump:
@@ -263,7 +263,7 @@ make import
 > 1. **Nama database terkunci.** `USE classicmodels` mengabaikan nama database
 >    yang diberikan di baris perintah. `mysql scratch_audit < dump` tetap menulis
 >    ke `classicmodels`. Database tidak bisa dinamai lain tanpa mengedit dump —
->    yang dilarang oleh `ARCHITECTURE.md` §5.
+>    yang dilarang oleh `ARCHITECTURE.md`.
 > 2. **Tabel lama dihapus diam-diam.** Import ke database yang sudah terisi akan
 >    menjalankan `DROP TABLE` lebih dulu. Tidak ada peringatan, tidak ada backup.
 > 3. **Import gagal menyisakan setengah jadi.** Karena `DROP TABLE` sudah berjalan
@@ -308,12 +308,12 @@ php artisan data:quality --fix
 ### 5.5 Setelah dump diperbarui
 1. `make import`
 2. `php artisan data:quality` — harus keluar bersih sebelum melangkah
-3. Catat ulang angka acuan dari database yang **sudah** dibersihkan (§8.2, §8.4)
+3. Catat ulang angka acuan dari database yang **sudah** dibersihkan
 4. Jalankan ulang query baseline, bandingkan dengan angka acuan baru
 
 > Angka acuan tidak pernah ditulis manual. Selalu turunkan dari output database
 > setelah langkah 2. Dataset ini berisi **27** negara, dan jumlah itu tetap 27
-> sebelum maupun sesudah pembersihan (§8.4).
+> sebelum maupun sesudah pembersihan.
 
 ---
 
@@ -340,7 +340,7 @@ Dump tidak memuat tabel `vendors`; hanya ada kolom `products.productVendor`.
 Modul Vendor karena itu hanya bisa menampilkan: jumlah produk per vendor,
 total kuantitas, dan revenue per vendor. **Tidak tersedia** data kontak vendor.
 
-Lihat `docs/PRD.md` §4 — modul Vendor tercantum di scope, dengan batasan bahwa
+Lihat `docs/PRD.md` — modul Vendor tercantum di scope, dengan batasan bahwa
 analisisnya hanya bisa bersandar pada `products.productVendor`.
 
 ### 6.3 Skema bukan hasil kod
@@ -429,9 +429,7 @@ Yang sebenarnya, terukur langsung ke dump mentah dan ke database bersih:
 | Dump mentah, `latin1_swedish_ci` | **27** |
 | Setelah `make import` + `data:quality --fix` | **27** |
 
-TRIM **tidak mengubah** jumlah negara. Alasannya ada di §4.2: `latin1_swedish_ci`
-dan `utf8mb4_unicode_ci` sama-sama bertipe `PAD SPACE`, jadi `'Norway  '` dan
-`'Norway'` tetap terhitung satu grup untuk `GROUP BY` maupun `COUNT(DISTINCT)`.
+TRIM **tidak mengubah** jumlah negara.
 
 Yang sebenarnya dilindungi TRIM adalah risiko **ke depan**: bila suatu saat
 collation diganti ke tipe `NO PAD`, kedua nilai itu akan terpecah menjadi dua

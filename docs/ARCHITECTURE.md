@@ -27,7 +27,7 @@ Komponen penting:
 - **Backend**: Laravel 12; routes halaman → controller yang mengembalikan properti Inertia.
 - **Data**: MySQL `classicmodels`; query agregat lewat Service (bukan langsung di controller).
 - **Caching**: cache driver Laravel (file/database — lihat `.env`); Redis opsional.
-- **Auth**: scope user tunggal (tanpa RBAC enforcement untuk saat ini — lihat DATA_PIPELINE §8.1).
+- **Auth**: scope user tunggal (tanpa RBAC ).
 
 ## 2. Komponen & Tanggung Jawab
 
@@ -107,7 +107,7 @@ Internet ──► nginx host :443 (TLS, Let's Encrypt, webaxon.dev)
   dump. **Tabel dataset dibuat oleh import dump, bukan oleh migration.**
   Migration hanya menangani tabel aplikasi (`users`, `cache`, `sessions`, dst) dan
   menormalkan charset/trim. Alasan & konsekuensinya di
-  `docs/DATA_PIPELINE.md` §4.1.
+  `docs/DATA_PIPELINE.md`.
 - Normalisasi anomali data dilakukan `App\Services\DataCleaner`, dipanggil dari
   migration maupun `php artisan data:quality --fix` — idempoten dan bukan
   seeder. Yang dinormalkan: spasi tepi pada 7 kolom (52 baris, terbesar

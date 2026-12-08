@@ -328,8 +328,7 @@ Dokumentasi lengkap ada di `docs/`:
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arsitektur, komponen, data flow, deployment topology |
 | [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md) | Pipeline data `classicmodels`, normalisasi charset & kualitas data |
 | [docs/SETUP.md](docs/SETUP.md) | Panduan setup & environment pengembangan |
-| [docs/SECURITY.md](docs/SECURITY.md) | Requirements keamanan (autentikasi, RBAC, OWASP baseline, DevSecOps CI) |
-| [docs/SECURITY-FIXES.md](docs/SECURITY-FIXES.md) | Catatan hardening server VM, SSH, firewall, dan backup DB |
+| [docs/SECURITY.md](docs/SECURITY.md) | Requirements keamanan, hardening server, dan DevSecOps CI |
 | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Threat modeling STRIDE & mitigasi |
 | [docs/RISK.md](docs/RISK.md) | Risk register & response plan |
 
