@@ -149,6 +149,17 @@ jobs:
       - name: Install Composer Dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Build Frontend Assets (Vite)
+        run: |
+          npm ci
+          npm run build
+
       - name: Prepare Test Environment
         run: |
           cp .env.example .env
