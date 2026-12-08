@@ -20,7 +20,7 @@ Menggantikan dashboard PowerBI statis agar tim sales & manajemen bisa mengambil 
 
 ```
 .
-├── .github/        # CI/CD DevSecOps pipeline (deploy.yml) & Dependabot
+├── .github/        # CI/CD DevSecOps pipeline (deploy.yml)
 ├── app/            # Kode aplikasi (controllers, models, services)
 ├── config/         # Konfigurasi Laravel
 ├── database/       # Migrations, factories, seeders
@@ -230,7 +230,7 @@ Pipeline **DevSecOps CI/CD** di [.github/workflows/deploy.yml](.github/workflows
 berjalan otomatis pada `push` dan `pull_request` ke branch `development`:
 
 1. **Secret Scan** (`gitleaks/gitleaks-action@v2`) — memindai kebocoran secret di riwayat commit.
-2. **Dependency Audit (SCA)** — `composer audit --locked` & `npm audit --audit-level=high` (didukung [Dependabot](.github/dependabot.yml)).
+2. **Dependency Audit (SCA)** — `composer audit --locked` & `npm audit --audit-level=high`.
 3. **SAST** (Semgrep `p/security-audit`) — menghasilkan artifact `semgrep-report`.
 4. **Dockerfile Lint** (Hadolint) — memvalidasi `Dockerfile`.
 5. **Container Scan & SBOM** (Trivy) — memindai image `axon-sales-report:scan` (`HIGH,CRITICAL`) dan menghasilkan artifact `sbom-cyclonedx`.

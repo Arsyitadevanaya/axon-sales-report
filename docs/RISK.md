@@ -28,7 +28,7 @@
 | RSK-08 | Performance | Load tinggi / scaling tidak siap | 2 | 3 | 6 | Medium | Mitigate | App stateless; Redis session; optional load balancer |
 | RSK-09 | Scope | Scope request stakeholder bertambah (fitur baru) | 4 | 2 | 8 | Medium | Mitigate | Semua request masuk backlog; MoSCoW re-prioritas; "outside MVP" dicatat utk fase 2 |
 | RSK-10 | Team | Kapasitas BE/FE terbatas (tim kecil) | 3 | 3 | 9 | Medium | Mitigate | WIP limit kanban; paring code; jika perlu, scope MVP dikurus |
-| RSK-11 | Tech | Versi baru Laravel/Inertia/Vue breaking change | 2 | 2 | 4 | Low | Mitigate | Pin versi di `package.json`/`composer.lock`; Dependabot aktif (`.github/dependabot.yml`); test di CI/staging dulu |
+| RSK-11 | Tech | Versi baru Laravel/Inertia/Vue breaking change | 2 | 2 | 4 | Low | Mitigate | Pin versi di `package.json`/`composer.lock`; test di CI/staging dulu |
 | RSK-12 | Tech | Inertia & chart lib bug/kompatibilitas | 2 | 2 | 4 | Low | Mitigate | Upgrade bertahap; fallback chart sederhana bila perlu |
 | RSK-13 | Ops | Backup gagal/tidak restore-able | 2 | 4 | 8 | Medium | Mitigate | **Backup otomatis**: `mysqldump` harian 02:00, retensi 7 hari, di `/var/backups/axon-sales-report/`; sisa: test-restore rutin & dokumentasi runbook |
 | RSK-14 | Ops | Environ staging tidak sinkron dgn prod | 2 | 3 | 6 | Medium | Mitigate | Deploy pipeline sama untuk staging/prod (enkripsi env) |

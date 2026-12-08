@@ -32,9 +32,9 @@ Referensi: OWASP Top 10 (2021), PRD, THREAT_MODEL.md
 ### 2.3 Aplikasi & Dependensi
 | ID | Requirement | Status |
 |----|-------------|--------|
-| SEC-15 | `composer audit` & `npm audit` di CI (`dependency-scan`) + Dependabot | ✅ Aktif (non-blocking audit) |
+| SEC-15 | `composer audit` & `npm audit` di CI (`dependency-scan`) | ✅ Aktif (non-blocking audit) |
 | SEC-16 | SAST di pipeline (`sast-scan` via Semgrep + artifact SARIF) | ✅ Aktif (non-blocking sementara) |
-| SEC-17 | Update framework & dependency rutin | ✅ Dependabot aktif (`.github/dependabot.yml`) |
+| SEC-17 | Update framework & dependency rutin | ✅ Kebijakan ada (§4.4) |
 | SEC-18 | Security header: `X-Content-Type-Options`, `X-Frame-Options` aktif | ✅ Implemented |
 | SEC-19 | CSRF protection aktif (Laravel default) | ✅ Implemented |
 
