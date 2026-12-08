@@ -101,15 +101,6 @@ const chartOptions = {
         x: { beginAtZero: true },
     },
 };
-const tablePt = {
-    table: { class: 'w-full border-collapse text-sm' },
-    thead: { class: 'bg-gray-50' },
-    headerRow: { class: 'border-b border-gray-200' },
-    headerCell: { class: 'whitespace-nowrap px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-gray-500' },
-    bodyRow: { class: 'border-b border-gray-100 transition-colors hover:bg-gray-50' },
-    bodyCell: { class: 'px-5 py-4 align-middle text-gray-700' },
-    emptyMessage: { class: 'px-5 py-10 text-center text-sm text-gray-400' },
-};
 
 const rememberSort = (event) => {
     sortState.field = event.sortField;
@@ -182,7 +173,7 @@ const rememberSort = (event) => {
                         <p class="text-sm text-gray-500">Produk dengan unit penjualan tertinggi.</p>
                     </div>
                     <div class="overflow-x-auto rounded-lg border border-gray-100">
-                        <DataTable :value="topProductsRows" striped-rows :pt="tablePt" class="min-w-[760px]">
+                        <DataTable :value="topProductsRows" class="min-w-[760px]">
                             <template #empty>
                                 <div class="py-8 text-center text-sm text-gray-400">Belum ada data penjualan.</div>
                             </template>
@@ -214,7 +205,7 @@ const rememberSort = (event) => {
                         <p class="text-sm text-gray-500">Perbandingan penjualan antar product line.</p>
                     </div>
                     <div class="overflow-x-auto rounded-lg border border-gray-100">
-                        <DataTable :value="topProductLines" striped-rows :pt="tablePt" class="min-w-[600px]">
+                        <DataTable :value="topProductLines" class="min-w-[600px]">
                             <template #empty>
                                 <div class="py-8 text-center text-sm text-gray-400">Belum ada data penjualan.</div>
                             </template>
@@ -252,12 +243,10 @@ const rememberSort = (event) => {
                     <div class="overflow-x-auto rounded-lg border border-gray-100">
                     <DataTable
                     :value="filteredRows"
-                    striped-rows
                     responsive-layout="scroll"
                     :sort-field="sortState.field"
                     :sort-order="sortState.order"
                     lazy
-                    :pt="tablePt"
                     class="min-w-[900px]"
                     @sort="rememberSort"
                     >

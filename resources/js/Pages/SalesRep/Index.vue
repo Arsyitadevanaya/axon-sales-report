@@ -462,18 +462,6 @@ const dualAxisOptions = {
     },
 };
 
-const dtPt = {
-    table: { class: 'w-full min-w-[820px]' },
-    headerRow: { class: 'bg-gray-50 text-left' },
-    headerCell: {
-        class: 'px-4 py-3 text-xs font-medium uppercase tracking-wide text-gray-500',
-    },
-    bodyRow: { class: 'border-t border-gray-100 hover:bg-gray-50/50' },
-    bodyCell: { class: 'px-4 py-3 text-sm text-gray-600 align-top' },
-    paginator: { class: 'hidden' },
-    emptyMessage: { class: 'px-4 py-10 text-center text-sm text-gray-400' },
-};
-
 const paginationLinkLabel = (label) => {
     if (label === '&laquo; Previous') return 'Sebelumnya';
     if (label === 'Next &raquo;') return 'Selanjutnya';
@@ -761,7 +749,7 @@ onBeforeUnmount(() => {
                         </div>
                     </div>
 
-                    <DataTable :value="reps.data" :pt="dtPt" dataKey="employeeNumber">
+                    <DataTable :value="reps.data" dataKey="employeeNumber" class="min-w-[820px]">
                         <template #empty>
                             <p class="px-4 py-10 text-center text-sm text-gray-400">
                                 Tidak ada sales rep yang cocok dengan filter ini.

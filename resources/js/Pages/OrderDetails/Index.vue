@@ -109,43 +109,43 @@ const formatCurrency = (value) => {
                 <!-- Order Table -->
                 <div class="overflow-hidden rounded-xl bg-white shadow-sm">
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm">
-                            <thead class="border-b bg-gray-50">
-                                <tr>
-                                    <th class="px-5 py-4 font-semibold text-gray-700">
+                        <table class="w-full border-collapse text-left text-sm text-gray-700">
+                            <thead class="bg-gray-50/90">
+                                <tr class="border-b border-gray-200">
+                                    <th class="whitespace-nowrap px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-gray-500">
                                         Order Number
                                     </th>
-                                    <th class="px-5 py-4 font-semibold text-gray-700">
+                                    <th class="whitespace-nowrap px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-gray-500">
                                         Customer
                                     </th>
-                                    <th class="px-5 py-4 font-semibold text-gray-700">
+                                    <th class="whitespace-nowrap px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-gray-500">
                                         Order Date
                                     </th>
-                                    <th class="px-5 py-4 font-semibold text-gray-700">
+                                    <th class="whitespace-nowrap px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-gray-500">
                                         Status
                                     </th>
-                                    <th class="px-5 py-4 text-center font-semibold text-gray-700">
+                                    <th class="whitespace-nowrap px-5 py-3.5 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">
                                         Action
                                     </th>
                                 </tr>
                             </thead>
 
-                            <tbody>
+                            <tbody class="divide-y divide-gray-100 bg-white">
                                 <tr v-for="order in filteredOrders" :key="order.order_number"
-                                    class="border-b last:border-b-0 hover:bg-gray-50">
-                                    <td class="px-5 py-4 font-medium text-gray-900">
+                                    class="transition-colors hover:bg-gray-50/80">
+                                    <td class="px-5 py-3.5 align-middle font-medium text-gray-900">
                                         #{{ order.order_number }}
                                     </td>
 
-                                    <td class="px-5 py-4 text-gray-700">
+                                    <td class="px-5 py-3.5 align-middle text-gray-700">
                                         {{ order.customer_name }}
                                     </td>
 
-                                    <td class="px-5 py-4 text-gray-600">
+                                    <td class="px-5 py-3.5 align-middle text-gray-600">
                                         {{ order.order_date }}
                                     </td>
 
-                                    <td class="px-5 py-4">
+                                    <td class="px-5 py-3.5 align-middle">
                                         <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold" :class="{
                                             'bg-green-100 text-green-700': order.status === 'Shipped',
                                             'bg-blue-100 text-blue-700': order.status === 'Resolved',
@@ -164,7 +164,7 @@ const formatCurrency = (value) => {
                                         </span>
                                     </td>
 
-                                    <td class="px-5 py-4 text-center">
+                                    <td class="px-5 py-3.5 text-center align-middle">
                                         <button type="button" @click="showDetails(order)"
                                             class="rounded-lg bg-gray-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-gray-700">
                                             View Details
@@ -173,7 +173,7 @@ const formatCurrency = (value) => {
                                 </tr>
 
                                 <tr v-if="filteredOrders.length === 0">
-                                    <td colspan="5" class="px-5 py-8 text-center text-gray-500">
+                                    <td colspan="5" class="px-5 py-10 text-center text-sm text-gray-400">
                                         Order tidak ditemukan.
                                     </td>
                                 </tr>
@@ -265,41 +265,41 @@ const formatCurrency = (value) => {
                                 Order Items
                             </h3>
 
-                            <div class="overflow-x-auto rounded-lg border">
-                                <table class="w-full text-left text-sm">
-                                    <thead class="bg-gray-50">
-                                        <tr>
-                                            <th class="px-4 py-3 font-semibold text-gray-700">
+                            <div class="overflow-x-auto rounded-lg border border-gray-200">
+                                <table class="w-full border-collapse text-left text-sm text-gray-700">
+                                    <thead class="bg-gray-50/90">
+                                        <tr class="border-b border-gray-200">
+                                            <th class="whitespace-nowrap px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-gray-500">
                                                 Product
                                             </th>
-                                            <th class="px-4 py-3 font-semibold text-gray-700">
+                                            <th class="whitespace-nowrap px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-gray-500">
                                                 Quantity
                                             </th>
-                                            <th class="px-4 py-3 font-semibold text-gray-700">
+                                            <th class="whitespace-nowrap px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-gray-500">
                                                 Price
                                             </th>
-                                            <th class="px-4 py-3 font-semibold text-gray-700">
+                                            <th class="whitespace-nowrap px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-gray-500">
                                                 Subtotal
                                             </th>
                                         </tr>
                                     </thead>
 
-                                    <tbody>
+                                    <tbody class="divide-y divide-gray-100 bg-white">
                                         <tr v-for="item in selectedOrder.items" :key="item.product_name"
-                                            class="border-t">
-                                            <td class="px-4 py-3 font-medium text-gray-900">
+                                            class="transition-colors hover:bg-gray-50/80">
+                                            <td class="px-5 py-3.5 align-middle font-medium text-gray-900">
                                                 {{ item.product_name }}
                                             </td>
 
-                                            <td class="px-4 py-3 text-gray-600">
+                                            <td class="px-5 py-3.5 align-middle text-gray-600">
                                                 {{ item.quantity }}
                                             </td>
 
-                                            <td class="px-4 py-3 text-gray-600">
+                                            <td class="px-5 py-3.5 align-middle text-gray-600">
                                                 ${{ formatCurrency(item.price) }}
                                             </td>
 
-                                            <td class="px-4 py-3 font-medium text-gray-900">
+                                            <td class="px-5 py-3.5 align-middle font-medium text-gray-900">
                                                 ${{ formatCurrency(item.subtotal) }}
                                             </td>
                                         </tr>

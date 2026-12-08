@@ -227,22 +227,22 @@ const orderStatusChartOptions = {
                         </div>
 
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left text-sm">
-                                <thead>
-                                    <tr class="border-b border-gray-100 bg-gray-50/80 text-xs uppercase tracking-wider text-gray-500">
-                                        <th class="rounded-l-lg px-4 py-3 font-semibold">Product</th>
-                                        <th class="px-4 py-3 font-semibold">Qty</th>
-                                        <th class="rounded-r-lg px-4 py-3 text-right font-semibold">Revenue</th>
+                            <table class="w-full border-collapse text-left text-sm text-gray-700">
+                                <thead class="bg-gray-50/90">
+                                    <tr class="border-b border-gray-200">
+                                        <th class="whitespace-nowrap px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-gray-500">Product</th>
+                                        <th class="whitespace-nowrap px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-gray-500">Qty</th>
+                                        <th class="whitespace-nowrap px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">Revenue</th>
                                     </tr>
                                 </thead>
 
-                                <tbody>
+                                <tbody class="divide-y divide-gray-100 bg-white">
                                     <tr
                                         v-for="(product, index) in topProducts"
                                         :key="product.product_name"
-                                        class="border-b border-gray-100 transition-colors last:border-b-0 hover:bg-indigo-50/50"
+                                        class="transition-colors hover:bg-gray-50/80"
                                     >
-                                        <td class="px-4 py-4">
+                                        <td class="px-5 py-3.5 align-middle">
                                             <div class="flex items-center gap-3">
                                                 <span
                                                     class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-xs font-bold text-indigo-600"
@@ -255,17 +255,17 @@ const orderStatusChartOptions = {
                                             </div>
                                         </td>
 
-                                        <td class="px-4 py-4 text-gray-600">
+                                        <td class="px-5 py-3.5 align-middle text-gray-600">
                                             {{ Number(product.total_quantity).toLocaleString('en-US') }}
                                         </td>
 
-                                        <td class="px-4 py-4 text-right font-semibold text-emerald-600">
+                                        <td class="px-5 py-3.5 text-right align-middle font-semibold text-emerald-600">
                                             ${{ Number(product.revenue).toLocaleString('en-US', { maximumFractionDigits: 2 }) }}
                                         </td>
                                     </tr>
 
                                     <tr v-if="topProducts.length === 0">
-                                        <td colspan="3" class="px-4 py-8 text-center text-gray-500">
+                                        <td colspan="3" class="px-5 py-10 text-center text-sm text-gray-400">
                                             Belum ada data produk.
                                         </td>
                                     </tr>

@@ -48,15 +48,6 @@ const decodeLabel = (label) => {
     element.innerHTML = label;
     return element.value;
 };
-const tablePt = {
-    table: { class: 'w-full border-collapse text-sm' },
-    thead: { class: 'bg-gray-50' },
-    headerRow: { class: 'border-b border-gray-200' },
-    headerCell: { class: 'whitespace-nowrap px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-gray-500' },
-    bodyRow: { class: 'border-b border-gray-100 transition-colors hover:bg-gray-50' },
-    bodyCell: { class: 'px-5 py-4 align-middle text-gray-700' },
-    emptyMessage: { class: 'px-5 py-10 text-center text-sm text-gray-400' },
-};
 const rememberSort = (event) => {
     sortState.field = event.sortField;
     sortState.order = event.sortOrder;
@@ -104,12 +95,10 @@ const rememberSort = (event) => {
                     <div class="overflow-x-auto rounded-lg border border-gray-100">
                     <DataTable
                         :value="filteredRows"
-                        striped-rows
                         responsive-layout="scroll"
                         lazy
                         :sort-field="sortState.field"
                         :sort-order="sortState.order"
-                        :pt="tablePt"
                         class="min-w-[760px]"
                         @sort="rememberSort"
                     >

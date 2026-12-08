@@ -366,17 +366,6 @@ const decodeLabel = (label) => {
 };
 
 onBeforeUnmount(() => clearTimeout(searchTimer));
-
-const dtPt = {
-    root: { class: 'w-full' },
-    table: { class: 'w-full border-collapse bg-white text-sm text-gray-800' },
-    thead: { class: 'text-left' },
-    headerRow: { class: 'border-b border-gray-200' },
-    headerCell: { class: 'bg-gray-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500' },
-    bodyRow: { class: 'border-b border-gray-100 transition-colors hover:bg-gray-50' },
-    bodyCell: { class: 'px-4 py-3 align-middle' },
-    emptyMessage: { class: 'px-4 py-10 text-center text-sm text-gray-400' },
-};
 </script>
 
 <template>
@@ -512,7 +501,7 @@ const dtPt = {
                         </div>
                     </div>
 
-                    <DataTable :value="customers.data" :pt="dtPt">
+                    <DataTable :value="customers.data">
                         <Column field="customerNumber" header="#">
                             <template #body="{ data }">
                                 <span class="font-medium text-gray-900">
