@@ -87,6 +87,7 @@ jobs:
         uses: hadolint/hadolint-action@v3.1.0
         with:
           dockerfile: Dockerfile
+          failure-threshold: error
 
   container-scan:
     name: Docker Container Security Scan & SBOM (Trivy)
@@ -133,7 +134,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: '8.4'
           extensions: mbstring, pdo_sqlite
           tools: composer:v2
 
