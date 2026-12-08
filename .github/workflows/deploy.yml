@@ -64,10 +64,32 @@ jobs:
         uses: semgrep/semgrep-action@v1
         with:
           config: p/security-audit
+          generateSarif: "1"
         continue-on-error: true
 
+      - name: Upload Semgrep SARIF Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-report
+          path: semgrep.sarif
+          if-no-files-found: ignore
+
+  dockerfile-lint:
+    name: Dockerfile Lint (Hadolint)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Run Hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+
   container-scan:
-    name: Docker Container Security Scan (Trivy)
+    name: Docker Container Security Scan & SBOM (Trivy)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -84,11 +106,69 @@ jobs:
           exit-code: '0'
           severity: 'HIGH,CRITICAL'
 
+      - name: Generate SBOM (CycloneDX)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'axon-sales-report:scan'
+          format: 'cyclonedx'
+          output: 'sbom-cyclonedx.json'
+          exit-code: '0'
+
+      - name: Upload SBOM Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom-cyclonedx.json
+          if-no-files-found: ignore
+
+  unit-test:
+    name: Automated Tests (PHPUnit)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_sqlite
+          tools: composer:v2
+
+      - name: Cache Composer Dependencies
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install Composer Dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare Test Environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run PHPUnit Tests
+        run: php artisan test --log-junit junit.xml
+
+      - name: Upload PHPUnit Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phpunit-report
+          path: junit.xml
+          if-no-files-found: ignore
+
   # -------------------------------------------------------------
   # JOB 1: Pre-check Prasyarat VPS (Folder, Tools, Docker, .env)
   # -------------------------------------------------------------
   check-environment:
-    needs: [secret-scan, dependency-scan, sast-scan, container-scan]
+    needs: [secret-scan, dependency-scan, sast-scan, dockerfile-lint, container-scan, unit-test]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
