@@ -1,19 +1,95 @@
-name: Deploy to VPS
+name: DevSecOps CI/CD Pipeline
 
 on:
   push:
     branches: [development]
+  pull_request:
+    branches: [development]
   workflow_dispatch:
 
 concurrency:
-  group: deploy-vps
+  group: deploy-vps-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   # -------------------------------------------------------------
+  # DEVSECOPS GATES (CI)
+  # -------------------------------------------------------------
+  secret-scan:
+    name: Secret Scanning (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependency-scan:
+    name: Dependency Audit (SCA)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer:v2
+
+      - name: Audit PHP Dependencies
+        run: composer audit --locked || true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Audit Node.js Dependencies
+        run: npm audit --audit-level=high || true
+
+  sast-scan:
+    name: SAST Code Security Scan (Semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Semgrep Security Scan
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: p/security-audit
+        continue-on-error: true
+
+  container-scan:
+    name: Docker Container Security Scan (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Build PHP-FPM Docker Image
+        run: docker build --target dev -t axon-sales-report:scan .
+
+      - name: Trivy Scan App Image
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'axon-sales-report:scan'
+          format: 'table'
+          exit-code: '0'
+          severity: 'HIGH,CRITICAL'
+
+  # -------------------------------------------------------------
   # JOB 1: Pre-check Prasyarat VPS (Folder, Tools, Docker, .env)
   # -------------------------------------------------------------
   check-environment:
+    needs: [secret-scan, dependency-scan, sast-scan, container-scan]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Verify VPS Requirements
