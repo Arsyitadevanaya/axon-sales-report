@@ -1,0 +1,120 @@
+name: axon-sales-report
+
+x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-production}
+  APP_DEBUG: ${APP_DEBUG:-false}
+  APP_URL: ${APP_URL:-https://webaxon.dev}
+  DB_CONNECTION: mysql
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  DB_DATABASE: ${APP_DB_DATABASE:-classicmodels}
+  DB_USERNAME: ${APP_DB_USERNAME:-root}
+  DB_PASSWORD: ${APP_DB_PASSWORD:-root}
+  CACHE_STORE: database
+  SESSION_DRIVER: database
+  QUEUE_CONNECTION: database
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: ${APP_DB_DATABASE:-classicmodels}
+    ports:
+      - "127.0.0.1:${APP_DB_PORT_HOST:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./source/axon_sales_mysql.sql:/docker-entrypoint-initdb.d/10-classicmodels.sql:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 30s
+
+  php:
+    build:
+      context: .
+      target: prod
+    image: axon-sales-report:prod
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      <<: *app-env
+      AUTO_MIGRATE: "true"
+      AUTO_SEED: "false"
+    volumes:
+      - storage-data:/var/www/html/storage
+    working_dir: /var/www/html
+    command: ["php-fpm", "-F"]
+    networks: [frontend, backend]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+
+  web:
+    build:
+      context: .
+      target: web-prod
+    image: axon-sales-report-web:prod
+    restart: unless-stopped
+    depends_on:
+      php:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT_HOST:-8000}:80"
+    networks: [frontend]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/up || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  queue:
+    image: axon-sales-report:prod
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      php:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      <<: *app-env
+      AUTO_MIGRATE: "false"
+      AUTO_SEED: "false"
+    volumes:
+      - storage-data:/var/www/html/storage
+    working_dir: /var/www/html
+    networks: [backend]
+    command:
+      - php
+      - artisan
+      - queue:work
+      - --sleep=3
+      - --tries=3
+      - --timeout=120
+      - --verbose
+
+volumes:
+  mysql-data:
+  storage-data:
+
+networks:
+  frontend:
+  backend:

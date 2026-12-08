@@ -72,3 +72,55 @@ RUN mkdir -p \
 USER www-data
 
 EXPOSE 9000
+
+FROM composer:2 AS vendor-prod
+
+WORKDIR /app
+ENV COMPOSER_ALLOW_SUPERUSER=1 \
+    COMPOSER_NO_INTERACTION=1
+
+COPY composer.json composer.lock ./
+RUN composer install \
+        --no-dev \
+        --no-scripts \
+        --no-autoloader \
+        --prefer-dist \
+        --no-progress
+
+COPY . .
+RUN composer dump-autoload --no-dev --optimize
+
+FROM node:22-alpine AS assets-prod
+
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY resources/ resources/
+COPY public/ public/
+COPY vite.config.js jsconfig.json ./
+RUN npm run build
+
+FROM php-base AS prod
+
+COPY . .
+COPY --from=vendor-prod /app/vendor /var/www/html/vendor
+COPY --from=assets-prod /app/public/build /var/www/html/public/build
+
+RUN mkdir -p \
+        storage/app/public \
+        storage/framework/cache/data \
+        storage/framework/sessions \
+        storage/framework/views \
+        storage/logs \
+        bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache
+
+USER www-data
+
+EXPOSE 9000
+
+FROM nginx:1.27-alpine AS web-prod
+
+COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=assets-prod /app/public /var/www/html/public

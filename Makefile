@@ -63,10 +63,12 @@ ROWS   := 3864
 # Stack development (docker-compose.yml). Env dibaca dari .env biasa — compose
 # membaca .env di folder proyek untuk interpolasi dan env_file service.
 # Dipakai laptop (show hasil) dan VPS development.
-DEV_COMPOSE := docker compose -f docker-compose.yml
+DEV_COMPOSE  := docker compose -f docker-compose.yml
+PROD_COMPOSE := docker compose -f docker-compose.prod.yml
 
 .PHONY: help check install import verify setup migrate seed fix quality dev test clean
 .PHONY: deploy-dev health-dev reload-php logs-dev ps-dev down-dev
+.PHONY: deploy-prod health-prod logs-prod ps-prod down-prod
 
 # -----------------------------------------------------------------------------
 help:
@@ -239,3 +241,40 @@ ps-dev:
 
 down-dev:
 	$(DEV_COMPOSE) down
+
+deploy-prod:
+	@test -f '.env' || { \
+		echo "[FAIL] .env tidak ditemukan."; \
+		exit 1; \
+	}
+	@echo "[==> ] Build + start stack production"
+	@$(PROD_COMPOSE) up -d --build --force-recreate --remove-orphans
+	@$(MAKE) --no-print-directory health-prod
+	@echo ""
+	@echo "[OK] Stack production jalan"
+
+health-prod:
+	@i=1; \
+	while [ $$i -le 30 ]; do \
+		if $(PROD_COMPOSE) exec -T web sh -c 'wget -q -O /dev/null http://127.0.0.1/up && test -s /var/www/html/public/build/manifest.json'; then \
+			echo "[OK] Aplikasi + aset frontend production sehat setelah percobaan ke-$$i"; \
+			exit 0; \
+		fi; \
+		if [ $$i -eq 30 ]; then \
+			echo "[FAIL] /up atau public/build/manifest.json production belum siap dalam 30 percobaan"; \
+			$(PROD_COMPOSE) ps; \
+			$(PROD_COMPOSE) logs --tail=100 php web; \
+			exit 1; \
+		fi; \
+		i=$$((i+1)); \
+		sleep 2; \
+	done
+
+logs-prod:
+	$(PROD_COMPOSE) logs -f --tail=100
+
+ps-prod:
+	$(PROD_COMPOSE) ps
+
+down-prod:
+	$(PROD_COMPOSE) down
